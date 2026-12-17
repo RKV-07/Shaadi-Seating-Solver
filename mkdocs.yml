@@ -1,0 +1,57 @@
+site_name: Shaadi Seating — Architecture
+site_description: Design docs for Shaadi Seating (Winter Hacks 2026)
+docs_dir: docs
+strict: true
+
+theme:
+  name: material
+  palette:
+    - scheme: default
+      primary: deep purple
+      accent: amber
+      toggle:
+        icon: material/weather-night
+        name: Dark mode
+    - scheme: slate
+      primary: deep purple
+      accent: amber
+      toggle:
+        icon: material/weather-sunny
+        name: Light mode
+  features:
+    - navigation.sections
+    - navigation.expand
+    - navigation.top
+    - content.code.copy
+    - search.highlight
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.details
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+
+nav:
+  - Overview: index.md
+  - Architecture:
+      - 1. Context: architecture/01-context.md
+      - 2. Containers (AWS): architecture/02-containers.md
+      - 3. Seating engine: architecture/03-seating-engine.md
+      - 4. Data model: architecture/04-data-model.md
+      - 5. API: architecture/05-api.md
+      - 6. Flows: architecture/06-flows.md
+  - Decisions (ADRs):
+      - adr/index.md
+      - 0001 Docs as code: adr/0001-docs-as-code.md
+      - 0002 CP-SAT solver: adr/0002-cp-sat-solver.md
+      - 0003 LLM only parses rules: adr/0003-llm-only-parses-rules.md
+      - 0004 AWS region: adr/0004-aws-region.md
+  - Team & ownership: team.md
+  - Pre-event prep: prep.md
