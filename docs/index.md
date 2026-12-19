@@ -1,78 +1,87 @@
-# Shaadi Seating: architecture overview
+---
+hide:
+  - navigation
+---
 
-!!! abstract "In one line"
-    Priya gives us guests, tables and family rules. A **solver** finds the seating plan. When something
-    changes, it finds a new plan that **moves as few guests as possible** and shows exactly who moved.
+# Shaadi Seating
 
-## The whole system on one page
+**Wedding seating plans that survive last-minute changes.**
 
-```mermaid
-flowchart LR
-  P([Priya · planner]) --> WEB[Planner page<br/>HTML + JS]
-  G([Guests · phone]) --> FIND[Seat finder<br/>HTML + JS]
+Four hundred guests. Fifty tables. Two uncles who haven't spoken since 2019. After days of work the
+seating plan is finally done, the place cards are printed, and then a family of four calls to say they
+are coming after all.
 
-  subgraph AWS
-    GW[API Gateway]
-    subgraph L[One Lambda · Python]
-      API[API code] --> ENG[Seating engine<br/>OR-Tools CP-SAT]
-    end
-    LLM[Amazon Bedrock<br/>planned]
-    DB[(DynamoDB)]
-    PUB[(S3 + CloudFront<br/>pages and seats.json · planned)]
-  end
+The hard part of a seating plan isn't making it. It's **changing it without starting again**. Shaadi
+Seating builds a plan that respects the family's rules, and when something changes, it finds the new plan
+that moves the fewest people:
 
-  WEB --> GW --> API
-  API <--> DB
-  API -. rule text .-> LLM
-  API -. publish .-> PUB
-  FIND -.-> PUB
-```
+> **3 guests moved, 2 place cards to reprint**
 
-Solid lines exist in code today. Dotted lines are planned.
+[Try it in five minutes](quickstart.md){ .md-button .md-button--primary }
+[See how it works](how-it-works.md){ .md-button }
 
-## How to think about it
+## What it does
 
-The system answers one question: *who sits where?* Each part has one role in answering it.
+<div class="grid cards" markdown>
 
-- The **planner page** is where Priya works. It collects guests, tables and rules, then shows the plan.
-  It makes no seating decisions.
-- The **API** is the only way in. It checks Priya's secret token, validates what she sent, saves it,
-  and calls the engine when she asks for a plan.
-- The **seating engine** makes the decisions. It is an ordinary Python function: a wedding goes in and a
-  plan comes out. It doesn't know about AWS, so we can test it on a laptop in seconds.
-- **DynamoDB** is the memory. It holds each wedding and every plan ever made for it.
-- **Bedrock** is the translator. It turns plain words into structured rules, which Priya confirms.
-- The **seat finder** is for guests. It reads one small published file and never touches the API.
+-   **Plans around real families**
 
-## Three design principles
+    ---
 
-1. **AI translates, the solver decides.** A language model is good at understanding *"Nani feels the
-   cold"* and bad at guaranteeing that 400 people fit their tables. Each does only what it is good at.
-   ([ADR 0003](adr/0003-llm-only-parses-rules.md))
-2. **Plans are versions.** Every plan is saved under a new number and never edited. A re-plan can
-   therefore always be compared with the plan before it.
-3. **The guest page can't break.** On the wedding day, guests read a static file. Even if our API is
-   down, they can still find their seats.
+    Keep people apart, keep them together, put Nani near a heater, give Dadaji a table his wheelchair
+    can reach. Families always sit together.
 
-## Read next
+-   **Changes as little as possible**
 
-| Page | Read it to learn |
-|------|------------------|
-| [1. Context](architecture/01-context.md) | Who uses this, and what we left out on purpose |
-| [2. Containers](architecture/02-containers.md) | What runs on AWS and why |
-| [3. Seating engine](architecture/03-seating-engine.md) | How a plan is found, and how rules are weighed |
-| [4. Data model](architecture/04-data-model.md) | What we store and how it is laid out |
-| [5. API](architecture/05-api.md) | Every endpoint, with examples |
-| [6. Flows](architecture/06-flows.md) | Each main action, step by step |
-| [Team & ownership](team.md) | Who is doing what, and by when |
+    ---
 
-## Questions settled since the first draft
+    A re-plan starts from the plan you already have. Every guest who changes table counts against it,
+    so people move only when there is a good reason.
 
-| Question | Answer |
-|----------|--------|
-| How does Priya log in? | She doesn't. Each wedding has an unguessable secret token |
-| Drag-and-drop venue? | No. Tables are a list with tags such as `heater` |
-| Who is seated: guests or families? | Families, kept whole. A family bigger than every table must be split on the list |
-| Where does the solver run? | In the same Lambda as the API, with no container ([ADR 0005](adr/0005-one-lambda.md)) |
-| How are broken rules handled? | As penalties, so there is still a plan ([ADR 0006](adr/0006-rules-as-penalties.md)) |
-| Which AWS region? | Still open ([ADR 0004](adr/0004-aws-region.md)) |
+-   **Explains itself**
+
+    ---
+
+    If a rule can't be kept, you still get a plan, with the broken rule clearly marked and a reason.
+    If no plan is possible, you are told what to fix.
+
+-   **Fast enough to experiment**
+
+    ---
+
+    In our tests, re-planning 400 guests took under two seconds on a laptop, so trying an idea is easy.
+
+</div>
+
+## How it works, briefly
+
+You provide the guests, the tables and the rules. A constraint solver, the kind of software used for
+timetables and delivery routes, searches for the best arrangement. Every plan is saved as a numbered
+version, so a new plan can always be compared with the one before.
+
+An AI model has one supporting role: translating rules written in plain words into a form the solver
+understands. It never decides where anyone sits.
+
+## Project status
+
+Shaadi Seating is being built for Winter Hacks 2026 (AWS × WeMakeDevs), 17 to 20 December.
+
+| Component | Status |
+|-----------|--------|
+| Seating engine | Available |
+| API | Available locally |
+| AWS deployment | Defined in code, not yet deployed |
+| Rules in plain words (Amazon Bedrock) | Planned |
+| Planner page, seat finder and publishing | Planned |
+
+## Find your way around
+
+| You want to | Go to |
+|-------------|-------|
+| See it working | [Quickstart](quickstart.md) |
+| Understand the idea through an example | [How it works](how-it-works.md) |
+| Understand the design | [Architecture overview](architecture/overview.md) |
+| Build a page on top of it | [API reference](architecture/05-api.md) |
+| Run it in your own AWS account | [Deploy to AWS](guides/deploy.md) |
+| Change the code | [Develop and test](guides/develop.md) |
+| Know why we chose something | [Decisions](adr/index.md) |

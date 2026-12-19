@@ -1,4 +1,4 @@
-# 5. API
+# API reference
 
 The API is the contract between the pages and everything behind them. Bodies and replies are JSON.
 

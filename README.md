@@ -64,8 +64,8 @@ can guarantee that tables don't overflow and that the rules are weighed the same
 | Publishing `seats.json` | `api/`, `infra/` | ⬜ Not started |
 | Planner page and seat finder | `web/`, `finder/` | ⬜ Not started |
 
-Measured on a laptop with 400 guests, about 115 families, 50 tables and 30 rules: a first plan takes
-0.6–0.8 seconds, and adding a late family of six takes 0.4–0.5 seconds and moves 0 to 4 guests.
+Measured on a laptop over 20 generated weddings with 400 guests, 50 tables and 30 rules: every first plan
+and every re-plan took under 2 seconds, and adding a late family of six moved 0 to 5 guests.
 
 ## Run it on your laptop
 

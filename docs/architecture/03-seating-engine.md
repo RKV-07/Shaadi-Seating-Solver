@@ -1,4 +1,4 @@
-# 3. Seating engine
+# Seating engine
 
 The engine is the heart of the project. It is a plain Python function in `engine/`:
 
@@ -79,15 +79,22 @@ the old and new tables of everyone who moved, plus the tables of newly added gue
 
 ## Speed
 
-Three generated weddings with 400 guests, 50 tables and 30 rules, run with `python -m engine.bench`:
+Measured on a laptop over 20 generated weddings, each with 400 guests, 50 tables and 30 rules:
 
-| Case | Target | Laptop | Laptop, one CPU core |
-|------|--------|--------|------|
-| First plan | 5 s | 0.6–0.8 s | 0.9–1.1 s |
-| Re-plan after adding a family of 6 | 2 s | 0.4–0.5 s | 0.6–0.8 s |
+| Case | Target | Slowest of 20 |
+|------|--------|---------------|
+| First plan | 5 s | 1.9 s |
+| Re-plan after adding a family of 6 | 2 s | 1.6 s |
 
-All of these were proven to be the best possible plan. **We have not measured it on Lambda yet.** The
+Every plan was proven to be the best possible, and the re-plans moved between 0 and 5 guests. Run
+`python -m engine.bench` for a quick measurement of your own. **We have not measured it on Lambda yet.** The
 solver stops after 8 seconds and returns the best plan so far, with `optimal: false`.
+
+## The same input gives the same plan
+
+A wedding often has several equally good plans. The solver runs on a single thread, so it always reaches the
+same one; with several threads, the winner depends on which finishes first. In our tests one thread was just
+as fast. The exception is a search that hits the 8-second limit, where the result depends on how far it got.
 
 ## How we test it
 

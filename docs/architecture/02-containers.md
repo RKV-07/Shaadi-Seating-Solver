@@ -1,4 +1,4 @@
-# 2. Containers on AWS
+# AWS infrastructure
 
 What runs where, and why. The stack is defined in `infra/stack.py`.
 

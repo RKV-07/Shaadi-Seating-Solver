@@ -1,4 +1,4 @@
-# 1. System context
+# System context
 
 Who touches the system, and what sits outside it.
 
@@ -24,7 +24,7 @@ flowchart TB
 
 | Actor | Needs | Gets |
 |-------|-------|------|
-| **Priya** (planner) | A valid plan fast; a minimal-change fix 36 h before the wedding | Plan, kept/broken rule list with reasons, diff of moves, printable list |
+| **Priya** (planner) | A valid plan fast; a minimal-change fix 36 h before the wedding | Plan, kept/broken rule list with reasons, diff of moves |
 | **Guests** | Find their table without asking anyone | A mobile page: type a name, see the table |
 | **Family** | Their constraints respected | Indirectly, through Priya |
 

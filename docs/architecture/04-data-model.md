@@ -1,4 +1,4 @@
-# 4. Data model
+# Data model
 
 A wedding is an **event**. It has families (**groups**) made of guests, **tables**, **rules** that refer
 to families, and a growing list of **plan versions** that say which family sits at which table.

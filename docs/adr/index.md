@@ -1,4 +1,4 @@
-# Architecture Decision Records
+# Decisions
 
 An ADR is a short, numbered note that records **one** decision. Do not edit old ADRs. To change
 a decision, add a new ADR that *supersedes* the old one.

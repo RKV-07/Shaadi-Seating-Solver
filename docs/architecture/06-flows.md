@@ -1,4 +1,4 @@
-# 6. Key flows
+# Key flows
 
 The main things people do, step by step. *Planned* marks steps that are not built yet.
 
