@@ -1,6 +1,7 @@
 # 4. Data model
 
-## Entities
+A wedding is an **event**. It has families (**groups**) made of guests, **tables**, **rules** that refer
+to families, and a growing list of **plan versions** that say which family sits at which table.
 
 ```mermaid
 erDiagram
@@ -8,77 +9,94 @@ erDiagram
   GROUP ||--|{ GUEST : contains
   EVENT ||--o{ TABLE : has
   EVENT ||--o{ RULE : has
-  EVENT ||--o{ PLAN_VERSION : has
-  PLAN_VERSION ||--o{ ASSIGNMENT : contains
-  RULE }o--o{ GROUP : references
+  EVENT ||--o{ PLAN : has
+  RULE }o--o{ GROUP : "refers to"
 
   EVENT {
     string eventId
     string name
-    string editTokenHash
+    string editTokenHash "never the token itself"
     string publicId
-    int    currentVersion
+    int    currentVersion "the plan in use, 0 if none"
+    int    lastVersion "highest number handed out"
   }
   GROUP {
     string groupId
     string label
-    int    size
     bool   locked
+    bool   needsAccessible
   }
   GUEST {
     string guestId
     string name
-    string side "bride|groom"
+    string side
     bool   needsAccessible
   }
   TABLE {
     string tableId
     int    capacity
-    list   tags "heater, near_gate, accessible..."
-    int    x
-    int    y
+    list   tags
+    int    x "optional"
+    int    y "optional"
   }
   RULE {
     string ruleId
-    string type "APART|TOGETHER|NEAR|AWAY|ACCESSIBLE|LOCK"
+    string type
     list   groupIds
     string tag
     bool   hard
     string sourceText
     bool   confirmed
   }
-  PLAN_VERSION {
+  PLAN {
     int    version
-    string mode "fresh|replan"
+    string mode "fresh or replan"
     int    anchorVersion
-    map    assignments "groupId → tableId"
+    map    assignments "groupId to tableId"
+    list   guestIds "everyone seated"
     list   ruleReport
     map    diff
+    bool   optimal
     int    solveMs
   }
 ```
 
-## DynamoDB single-table layout
+## Ids
+
+A family's id comes from its name: *Sharma* is always `g_sharma`, and a guest without a family gets
+`solo_` plus their name. Names with other scripts or punctuation get a short hash. Because the same name
+always gives the same id, Priya can import the list again without losing locks and rules. Renaming a
+family makes it a new family.
+
+## How it sits in DynamoDB
+
+Everything is in one table. Items of the same wedding share a partition key (`PK`), and the sort key
+(`SK`) says what each item is:
 
 | PK | SK | Item |
 |----|----|------|
-| `EVENT#<id>` | `META` | event metadata, `currentVersion`, `publicId` |
-| `EVENT#<id>` | `GROUP#<gid>` | group + embedded guest list |
-| `EVENT#<id>` | `TABLE#<tid>` | table, capacity, tags, position |
-| `EVENT#<id>` | `RULE#<rid>` | structured rule + original text |
-| `EVENT#<id>` | `PLAN#<v:0003>` | immutable plan version (zero-padded for ordering) |
+| `EVENT#<id>` | `META` | Name, token hash, version numbers |
+| `EVENT#<id>` | `GROUP#<groupId>` | A family with its guests inside |
+| `EVENT#<id>` | `TABLE#<tableId>` | A table |
+| `EVENT#<id>` | `RULE#<ruleId>` | A rule |
+| `EVENT#<id>` | `PLAN#<0003>` | A plan version, zero-padded so versions sort in order |
 
-- **One query** (`PK = EVENT#id`) loads the whole event for the engine.
-- Plan versions are **append-only**. Undo means setting `currentVersion` back.
-- Size check: 400 guests in ~120 group assignments is a few KB per plan, far below the 400 KB item limit.
+This suits us because we always work on one wedding at a time, and DynamoDB can fetch items that share a
+partition key with one fast query per kind.
 
-## Rule JSON (contract between parser, UI and engine)
+Plans are only ever added. DynamoDB hands out the version number in a single step, so two people pressing
+*Re-plan* at the same moment get two different versions and neither is lost.
+
+## Rules
+
+This format is shared by the planner page, the Bedrock parser and the engine. Please agree with the team
+before changing it.
 
 ```json
 {
   "ruleId": "r_7",
   "type": "APART",
-  "groupIds": ["g_mamaji", "g_chachaji"],
+  "groupIds": ["g_mama", "g_chacha"],
   "tag": null,
   "hard": true,
   "sourceText": "Mamaji and Chachaji haven't spoken since 2019",
@@ -86,4 +104,11 @@ erDiagram
 }
 ```
 
-This schema is **the** interface between work streams. Change it only through an ADR.
+| Field | Notes |
+|-------|-------|
+| `type` | `APART`, `TOGETHER`, `NEAR`, `AWAY` or `ACCESSIBLE`. [What they mean](03-seating-engine.md#the-rules) |
+| `groupIds` | At least two families for `APART` and `TOGETHER`, otherwise at least one |
+| `tag` | Required for `NEAR` and `AWAY`, otherwise `null` |
+| `hard` | `true` means break it only if there is no other way |
+| `sourceText` | Priya's own words, shown in the report |
+| `ruleId`, `confirmed` | Filled in by the API if left out |

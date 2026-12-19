@@ -1,48 +1,115 @@
 # 5. API
 
-REST over API Gateway (HTTP API). Every route except `POST /events` needs `Authorization: Bearer <editToken>`.
+The API is the contract between the pages and everything behind them. Bodies and replies are JSON.
 
-| Method | Path | Does | Calls |
-|--------|------|------|-------|
-| `POST` | `/events` | Create an event; returns `eventId`, `editToken` (shown once) and `publicId` | DynamoDB |
-| `GET` | `/events/{id}` | Full event snapshot (groups, tables, rules, current plan) | DynamoDB |
-| `PUT` | `/events/{id}/guests` | Import CSV/pasted rows and group them by family column | DynamoDB |
-| `PUT` | `/events/{id}/tables` | Save venue tables and tags | DynamoDB |
-| `POST` | `/events/{id}/rules/parse` | `{text}` → **proposed** rules (not saved) | Bedrock |
-| `PUT` | `/events/{id}/rules` | Save rules that Priya has confirmed | DynamoDB |
-| `PATCH` | `/events/{id}/groups/{gid}` | Lock/unlock a group, update its size or accessibility | DynamoDB |
-| `POST` | `/events/{id}/plans` | `{mode: "fresh" \| "replan", moveWeight?}` → new plan version | Engine |
-| `GET` | `/events/{id}/plans/{v}` | One version, with its rule report and diff | DynamoDB |
-| `POST` | `/events/{id}/publish` | Write `published/{publicId}/seats.json` | S3 |
+Creating a wedding returns a secret `editToken`. **It is shown once**, so the page must keep it. Every
+route under `/events/{id}` needs it as `Authorization: Bearer <editToken>`.
 
-## Example: re-plan
+| Method | Path | What it does |
+|--------|------|--------------|
+| `GET` | `/health` | Says the API is up |
+| `POST` | `/events` | Creates a wedding |
+| `GET` | `/events/{id}` | Returns everything: families, tables, rules, current plan |
+| `PUT` | `/events/{id}/guests` | Replaces the guest list |
+| `PUT` | `/events/{id}/tables` | Replaces the tables |
+| `PUT` | `/events/{id}/rules` | Replaces the confirmed rules |
+| `PATCH` | `/events/{id}/groups/{gid}` | Changes `locked` or `needsAccessible` on a family |
+| `POST` | `/events/{id}/plans` | Makes a plan and saves it as the next version |
+| `GET` | `/events/{id}/plans/{v}` | Returns one version |
+| `POST` | `/events/{id}/rules/parse` | *Planned.* Plain words to suggested rules, not saved |
+| `POST` | `/events/{id}/publish` | *Planned.* Writes the public `seats.json` |
 
-```http
-POST /events/e_42/plans
-{ "mode": "replan", "moveWeight": 1000 }
-```
+`PUT` always **replaces the whole list**. To add one family, send the full list with that family in it.
+
+## Create a wedding
 
 ```json
+// POST /events
+{ "name": "Ananya weds Arjun" }
+
+// 201
+{ "eventId": "…", "editToken": "…", "publicId": "…" }
+```
+
+## Guests
+
+```json
+// PUT /events/{id}/guests
+{ "csv": "name,family,side,accessible\nRohit,Sharma,groom,\nDadaji,Sharma,groom,yes\nNani,,bride," }
+```
+
+The first row must be a header, and only `name` is required. Cells pasted from a spreadsheet work too.
+A guest with no family becomes a group of their own. The reply lists the `groups` with their `groupId`,
+which rules and locks refer to.
+
+## Tables
+
+```json
+// PUT /events/{id}/tables
+{ "tables": [ { "tableId": "T1", "capacity": 8, "tags": ["heater", "accessible"] } ] }
+```
+
+Tags are free text, stored in lower case with underscores: `Near Gate` becomes `near_gate`. Optional
+whole numbers `x` and `y` can hold a position for drawing.
+
+## Rules
+
+```json
+// PUT /events/{id}/rules
+{ "rules": [
+  { "type": "APART", "groupIds": ["g_mama", "g_chacha"], "hard": true,
+    "sourceText": "Mamaji and Chachaji haven't spoken since 2019" },
+  { "type": "NEAR", "groupIds": ["solo_nani"], "tag": "heater", "hard": false }
+] }
+```
+
+The fields are explained in [the data model](04-data-model.md#rules).
+
+## Plans
+
+```json
+// POST /events/{id}/plans
+{ "mode": "replan" }
+
+// 201 (shortened)
 {
   "version": 3,
   "anchorVersion": 2,
-  "solveMs": 840,
+  "mode": "replan",
+  "optimal": true,
+  "solveMs": 450,
+  "assignments": { "g_sharma": "T4", "solo_nani": "T2" },
   "diff": {
-    "movedGuests": ["Rohit Sharma", "Neha Sharma", "Kabir Sharma"],
+    "movedGuests": ["Rohit", "Neha", "Kabir"],
     "reprintTables": ["T4", "T9"],
     "headline": "3 guests moved, 2 place cards to reprint"
   },
   "ruleReport": [
-    { "ruleId": "r_2", "status": "kept" },
-    { "ruleId": "r_5", "status": "broken",
-      "reason": "All 4 heater tables are locked or full" }
+    { "ruleId": "r_1", "text": "…", "hard": true, "status": "kept" },
+    { "ruleId": "r_2", "text": "…", "hard": false, "status": "broken",
+      "reason": "No table is tagged heater." }
   ]
 }
 ```
 
-## Published file (public)
+`assignments` maps families to tables; guest names come from the `groups` in `GET /events/{id}`. `diff`
+is `null` for the very first plan. The optional `moveWeight` (0 to 10000) is explained in
+[the seating engine](03-seating-engine.md#what-matters-most).
+
+## Errors
+
+Every error looks like `{ "error": "a sentence you can show to Priya" }`.
+
+| Status | Meaning |
+|--------|---------|
+| 400 | Something in the request is wrong; the message says what |
+| 401 | The token is missing or wrong, or there is no such wedding |
+| 404 | No such family or plan version |
+| 422 | No plan is possible. `blockers` lists the reasons, and nothing is saved |
+
+## Published file (planned)
 
 ```json
 { "event": "Ananya weds Arjun",
-  "seats": [ { "name": "Kamla Devi", "table": "T2" }, ... ] }
+  "seats": [ { "name": "Kamla Devi", "table": "T2" } ] }
 ```

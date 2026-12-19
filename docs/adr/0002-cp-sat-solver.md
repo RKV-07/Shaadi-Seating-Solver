@@ -1,6 +1,6 @@
 # 0002. OR-Tools CP-SAT for the seating engine
 
-- **Status:** Accepted (pending the Day 1 benchmark)
+- **Status:** Accepted. Hosting superseded by [0005](0005-one-lambda.md), explanations by [0006](0006-rules-as-penalties.md)
 - **Date:** 2026-12-11
 
 ## Context

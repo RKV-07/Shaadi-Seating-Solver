@@ -1,109 +1,95 @@
 # 3. Seating engine
 
-The engineering core and the interview deep dive. It is a **pure function**:
+The engine is the heart of the project. It is a plain Python function in `engine/`:
 
 ```text
-solve(event: Guests + Groups + Tables + Rules + Locks,
-      mode: "fresh" | "replan",
-      anchor: Plan | None) -> Plan + RuleReport + Diff
+solve(event, mode, anchor, move_weight) -> plan, rule report, diff
 ```
 
-## Components
+- `event` is the guest families, the tables and the confirmed rules.
+- `mode` is `fresh` for a first plan or `replan` for the smallest change.
+- `anchor` is the plan Priya is using now, if there is one.
 
-```mermaid
-flowchart LR
-  IN[Event snapshot] --> B[Model builder]
-  ANCHOR[Anchor plan vN] --> B
-  B --> F{Feasible with<br/>all hard rules?}
-  F -- no --> X[Explainer<br/>find conflicting rules]
-  X --> R[Relax the named soft-able rules<br/>or report hard blockers]
-  R --> B
-  F -- yes --> O[Optimiser<br/>lexicographic objective]
-  O --> D[Diff vs anchor]
-  O --> REP[Rule report<br/>kept / broken + reason]
-  D --> OUT[Plan vN+1]
-  REP --> OUT
-```
+## The idea
 
-## Model
+We don't write steps for arranging people. We describe **what a good plan looks like** and hand that to
+CP-SAT, a solver from Google's OR-Tools, which searches for the best plan that fits the description.
 
-**Unit of seating = group** (a family, or a single guest). Families stay together by construction, and there are far fewer variables.
+The basic unit is a **family** (called a *group* in the code), not a single guest. Families always sit
+together, and it turns 400 decisions into about 115. A guest without a family is a group of one.
 
-| Symbol | Meaning |
-|--------|---------|
-| `x[g,t] ∈ {0,1}` | group `g` sits at table `t` |
-| `size[g]` | headcount of the group |
-| `cap[t]` | seats at the table |
-| `tags[t]` | `heater`, `near_gate`, `accessible`, `near_stage`, … |
+For every family and every table there is one yes/no question: *does this family sit here?* Everything
+else is a statement about those answers.
 
-### Hard constraints
+## What matters most
 
-| Rule | Encoding |
-|------|----------|
-| Everyone seated once | `Σ_t x[g,t] = 1` |
-| Capacity | `Σ_g size[g]·x[g,t] ≤ cap[t]` |
-| `APART(a,b)` | `x[a,t] + x[b,t] ≤ 1` for all `t` |
-| `ACCESSIBLE(g)` | `x[g,t] = 0` for tables without the `accessible` tag |
-| `LOCK(g,t*)` | `x[g,t*] = 1` |
+When a plan can't satisfy everything, the engine gives up the least important things first:
 
-### Soft constraints (weighted penalty)
+| Priority | What | Can it be broken? |
+|----------|------|-------------------|
+| 1 | Everyone has a seat, no table is over capacity, locked families stay put | Never |
+| 2 | Hard rules | Only if there is no other way |
+| 3 | Guests stay where they were (re-plan only) | As few moves as possible |
+| 4 | Soft rules | Yes, if keeping them would cost a move or a hard rule |
 
-| Rule | Encoding | Default weight |
-|------|----------|----------------|
-| `NEAR(g, heater)` | penalty if `g` is at a table without the tag | 10 |
-| `AWAY(g, near_gate)` | penalty if `g` is at a tagged table | 10 |
-| `TOGETHER(g1,g2)` | penalty if they are at different tables | 5 |
+This becomes a single score to minimise. Each level's weight is larger than all the levels below it
+added together, so many small wishes can never outvote something more important.
 
-Any rule can be marked hard or soft. Priya decides at confirmation time.
+Priya can change the balance between levels 3 and 4 with `moveWeight`. A low value means *"I don't mind
+moving people if the plan gets better."*
 
-## First plan vs re-plan
+## The rules
 
-```mermaid
-flowchart TB
-  subgraph Fresh
-    A1[minimise soft penalties]
-  end
-  subgraph Replan
-    B1["moved[g] = 1 if table(g) ≠ anchor(g)"]
-    B2["minimise  M · Σ size[g]·moved[g]  +  soft penalties"]
-    B1 --> B2
-  end
-```
+| Rule | Meaning | Cost if soft and broken |
+|------|---------|------|
+| `APART` | These families sit at different tables | 5 |
+| `TOGETHER` | These families share one table | 5 |
+| `NEAR` + tag | Sit at a table with this tag, such as `heater` | 10 |
+| `AWAY` + tag | Avoid tables with this tag, such as `near_gate` | 10 |
+| `ACCESSIBLE` | Sit at a table tagged `accessible` | 10 |
 
-- **Lexicographic priority:** hard rules first, then **fewest people moved**, then soft-rule score. `M` is set larger than the maximum possible soft penalty, so one move always costs more than any soft gain.
-  *Alternative:* a two-pass solve that minimises moves, fixes that value, then minimises penalties. It is cleaner to explain but takes twice as long.
-- The **best** vs **least disruptive** trade-off can be exposed as a slider (`M` small means a better plan with more moves). This is a good demo and interview talking point.
-- New groups (the late RSVP) have no anchor, so they cost no move.
+A family with anyone marked as needing access gets a hard `ACCESSIBLE` rule automatically.
 
-## Explaining broken rules
+**Locking** isn't a rule. It is a switch on a family meaning *"don't move them from where they are"*, so
+it only has an effect once there is a plan.
 
-1. Each rule `r` gets an enable literal `e_r`. Its constraint only applies when `e_r` is true (`OnlyEnforceIf`).
-2. Solve the feasibility problem with all `e_r` as **assumptions**.
-3. If it is infeasible, CP-SAT returns a subset of assumptions that together cause the conflict. Map them back to human text, for example *“NEAR heater for Nani conflicts with LOCK on 4 heater tables (all full).”*
-4. **Fallback** if (3) misbehaves in the spike: remove rules one at a time, in order of user priority, until the model is feasible.
+## When a rule can't be kept
 
-!!! warning "Day 1 spike"
-    Check that `add_assumptions` with `sufficient_assumptions_for_infeasibility()` behaves as expected with our model and solver parameters. Benchmark 400 guests / 50 tables / 30 rules.
+Each rule has an on/off switch inside the model. Turning it off costs points, so the solver does that
+only when it has to. Two conflicting rules therefore still produce a usable plan with one broken rule,
+rather than an error ([ADR 0006](../adr/0006-rules-as-penalties.md)).
 
-## Diff
+The report says why, for example *"No table is tagged heater"* or *"A is locked at T2"*. If there is no
+single clear cause, it says that keeping the rule would break other rules or move more guests.
 
-```text
-moved_guests   = [g for g in guests if new.table(g) != anchor.table(g) and g in anchor]
-reprint_tables = {anchor.table(g), new.table(g) for g in moved_guests} ∪ tables_of(new_guests)
-```
+Some problems have no plan at all. Those come back as **blockers** that Priya can act on:
 
-The UI headline is *“3 guests moved, 2 place cards to reprint.”*
+- more guests than seats
+- a family larger than the biggest table
+- too many guests locked at one table
+- families that can't be arranged without splitting one
 
-## Performance targets
+## The diff
 
-| Case | Target |
-|------|--------|
-| 400 guests, ~120 groups, 50 tables, first plan | < 5 s (time-limited; best found) |
-| Same, re-plan after adding 1 family | **< 2 s**, ≤ 5 moves |
-| Infeasible explanation | < 3 s |
+The diff compares the new plan with the anchor, guest by guest. A guest counts as *moved* only if they
+were in the old plan and their table changed; late arrivals are not counted. The tables to reprint are
+the old and new tables of everyone who moved, plus the tables of newly added guests.
 
-## Test strategy
+> 3 guests moved, 2 place cards to reprint
 
-- Unit tests per constraint, using tiny hand-made events where the expected answer is obvious.
-- Property tests: every output plan satisfies every hard rule (a checker independent of the solver).
-- A `bench.py` that generates synthetic weddings of size N and prints time and moves. These are the numbers for the video.
+## Speed
+
+Three generated weddings with 400 guests, 50 tables and 30 rules, run with `python -m engine.bench`:
+
+| Case | Target | Laptop | Laptop, one CPU core |
+|------|--------|--------|------|
+| First plan | 5 s | 0.6–0.8 s | 0.9–1.1 s |
+| Re-plan after adding a family of 6 | 2 s | 0.4–0.5 s | 0.6–0.8 s |
+
+All of these were proven to be the best possible plan. **We have not measured it on Lambda yet.** The
+solver stops after 8 seconds and returns the best plan so far, with `optimal: false`.
+
+## How we test it
+
+`engine/rules.py` decides whether a finished plan keeps a rule, without using the solver. The tests use
+it as an independent judge, on small weddings with an obvious answer and on randomly generated ones.

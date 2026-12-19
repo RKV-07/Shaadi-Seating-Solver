@@ -1,97 +1,157 @@
 # Shaadi Seating
 
-> *“Seat everyone warm, and keep the peace.”*: Winter Hacks 2026 (AWS × WeMakeDevs)
+> *"Seat everyone warm, and keep the peace."* Built for Winter Hacks 2026 (AWS × WeMakeDevs).
 
-Seat every wedding guest in minutes. When last-minute chaos hits, fix the plan by moving
-**as few guests as possible**, and show exactly what changed.
+## What we are building
 
-- Idea overview: [`shaadi-seating-overview.pdf`](shaadi-seating-overview.pdf), built by `make_overview_pdf.py`
-- Architecture and design docs: [`docs/`](docs/index.md). Start at the overview map.
+Priya is the cousin who got stuck with the seating plan. She has 400 guests, 50 tables and a family
+full of rules: Mamaji and Chachaji haven't spoken since 2019, Nani must sit near a heater, Dadaji
+needs a table his wheelchair can reach. Working it out by hand takes days. Then, 36 hours before the
+wedding, a family of six says they are coming after all.
 
-> ⏰ Clock rule: no application code before **17 Dec 2026, 8 AM IST**. Docs and planning only until then.
+Most tools would shuffle everyone and give her a brand-new plan. By then the place cards are printed
+and people have been told where to sit. What Priya needs is the **smallest change that still works**.
 
----
+Shaadi Seating does both jobs:
 
-## Environment setup
+1. **The first plan.** Priya pastes her guest list, describes her tables and writes the family rules
+   in plain words. She gets a full seating plan, and for any rule that could not be kept, the reason.
+2. **The re-plan.** When something changes, she gets a new plan that moves as few guests as possible,
+   summed up in one line: *"3 guests moved, 2 place cards to reprint."*
 
-| Tool | Install | Check |
-|------|---------|-------|
-| AWS CLI v2 | [official zip installer](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html) (`./aws/install -i ~/.local/aws-cli -b ~/.local/bin` for no sudo) | `aws --version` |
-| AWS CDK CLI | `npm install -g aws-cdk` | `cdk --version` |
-| Python 3.12 (Lambda runtime) | `uv python install 3.12` | `uv run --no-project --python 3.12 python -V` |
-| Docker | `sudo apt install docker.io && sudo usermod -aG docker $USER` | `docker run hello-world` |
+Once she is happy she publishes the plan, and guests find their table by typing their name on a phone.
 
-Log in to AWS with SSO (no long-lived keys):
+## How it fits together
 
-```bash
-aws configure sso                       # profile name: winterh
-aws sts get-caller-identity --profile winterh
+There are several folders here, but it is one product, and everything revolves around **the plan**.
+The other parts either collect what the plan needs or show the result to someone.
+
+```mermaid
+flowchart LR
+  P([Priya]) --> WEB[Planner page<br/>web/]
+  WEB --> API[API<br/>api/]
+  API <--> DB[(DynamoDB)]
+  API -- rules in plain words --> LLM[Amazon Bedrock]
+  API -- guests, tables, rules,<br/>previous plan --> ENG[Seating engine<br/>engine/]
+  ENG -- new plan --> API
+  API -- publish --> S3[(seats.json)]
+  G([Guests]) --> FIND[Seat finder<br/>finder/] --> S3
 ```
 
-The full pre-event checklist (account, budgets, Bedrock access, region) is in
-[`docs/prep.md`](docs/prep.md).
+Here is one change travelling through the whole system:
 
----
+1. The Sharmas reply late. Priya adds them to her list on the **planner page** and presses *Re-plan*.
+2. The page calls the **API**, which loads the wedding from **DynamoDB**: the guests, tables, rules,
+   and the plan Priya is using now.
+3. The API passes all of it to the **seating engine**. The engine treats the current plan as the
+   starting point and finds the arrangement that keeps the important rules and moves the fewest people.
+4. The API saves the result as a **new version**. The old plan is never overwritten.
+5. The page shows who moved, which place cards to reprint and which rules broke, with reasons.
+6. Priya publishes, and the **seat finder** shows guests their new table.
 
-## Reading the docs
+**Amazon Bedrock** has one narrow job: turning *"keep Mamaji and Chachaji apart"* into a structured
+rule, which Priya confirms before it counts. The AI never seats anyone. A solver does that, because it
+can guarantee that tables don't overflow and that the rules are weighed the same way every time.
 
-The docs are plain Markdown with [Mermaid](https://mermaid.js.org/) diagrams, so you can read
-them in three ways:
+## What works today
 
-1. **On GitHub:** open `docs/index.md`. Mermaid diagrams render natively.
-2. **In your editor:** any Markdown preview with Mermaid support (VS Code: *Markdown Preview Mermaid Support*).
-3. **As a local site** with search, navigation and dark mode, using
-   [MkDocs Material](https://squidfunk.github.io/mkdocs-material/) (instructions below).
+| Part | Folder | Status |
+|------|--------|--------|
+| Seating engine: first plan, re-plan, reasons, diff | `engine/` | ✅ Built and tested |
+| API: events, guests, tables, rules, plans | `api/` | ✅ Built, runs on a laptop |
+| AWS setup: Lambda, API Gateway, DynamoDB | `infra/` | 🟡 Written, not deployed yet |
+| Rules in plain words (Bedrock) | `api/` | ⬜ Not started; send structured rules for now |
+| Publishing `seats.json` | `api/`, `infra/` | ⬜ Not started |
+| Planner page and seat finder | `web/`, `finder/` | ⬜ Not started |
 
-### Serve the docs locally
+Measured on a laptop with 400 guests, about 115 families, 50 tables and 30 rules: a first plan takes
+0.6–0.8 seconds, and adding a late family of six takes 0.4–0.5 seconds and moves 0 to 4 guests.
 
-Requires Python 3.9+.
+## Run it on your laptop
+
+You only need [uv](https://docs.astral.sh/uv/). There is no AWS account involved: the local server uses
+a pretend DynamoDB in memory, so all data is lost when you stop it.
 
 ```bash
-# one-time setup
-python3 -m venv .venv
-source .venv/bin/activate          # fish: source .venv/bin/activate.fish
+# start the API at http://127.0.0.1:8080
+uv run --no-project --python 3.12 --with-requirements requirements-dev.txt python api/local.py
+```
+
+In a second terminal, seat a tiny wedding (uses `jq`):
+
+```bash
+API=http://127.0.0.1:8080
+EVENT=$(curl -s -X POST $API/events -d '{"name": "Ananya weds Arjun"}')
+URL=$API/events/$(echo "$EVENT" | jq -r .eventId)
+AUTH="Authorization: Bearer $(echo "$EVENT" | jq -r .editToken)"
+
+curl -s -X PUT "$URL/guests" -H "$AUTH" -d '{"csv": "name,family\nMamaji,Mama\nChachaji,Chacha\nNani,"}'
+curl -s -X PUT "$URL/tables" -H "$AUTH" -d '{"tables": [
+  {"tableId": "T1", "capacity": 2, "tags": ["heater"]}, {"tableId": "T2", "capacity": 2}]}'
+curl -s -X PUT "$URL/rules" -H "$AUTH" -d '{"rules": [
+  {"type": "APART", "groupIds": ["g_mama", "g_chacha"], "hard": true},
+  {"type": "NEAR", "groupIds": ["solo_nani"], "tag": "heater", "hard": false}]}'
+curl -s -X POST "$URL/plans" -H "$AUTH" -d '{"mode": "fresh"}' | jq
+```
+
+Run the tests, or the timing benchmark:
+
+```bash
+uv run --no-project --python 3.12 --with-requirements requirements-dev.txt pytest
+uv run --no-project --python 3.12 --with-requirements requirements-dev.txt python -m engine.bench
+```
+
+## Deploy it to AWS
+
+You need an AWS account, AWS CLI 2.32 or newer, Node.js, the CDK CLI (`npm install -g aws-cdk`) and uv.
+Docker is not needed.
+
+```bash
+aws login --profile winterh        # sign in as an IAM user, not as root
+export AWS_PROFILE=winterh         # fish: set -x AWS_PROFILE winterh
+
+cd infra
+cdk bootstrap                      # first time only, once per account and region
+cdk diff                           # see what would change
+cdk deploy                         # prints ApiUrl
+curl <ApiUrl>/health               # {"ok": true}
+```
+
+- On a **Free plan** account, don't enable IAM Identity Center or AWS Organizations.
+  [AWS's terms](https://aws.amazon.com/free/terms/) say joining an organization ends the free credits.
+- `cdk destroy` removes everything, **including the saved weddings**.
+
+## Where to look
+
+```
+engine/      decides who sits where; plain Python that knows nothing about AWS
+  solve.py     the model given to the solver
+  rules.py     what each rule means, also used to double-check the solver
+  report.py    reasons, blockers and the "who moved" summary
+api/         receives requests, checks them, saves data, calls the engine
+  routes.py    the list of endpoints
+  handler.py   one function per endpoint
+  validate.py  checks on everything a user sends
+  store.py     all DynamoDB access
+  local.py     the laptop version of API Gateway
+infra/       describes our AWS resources (CDK)
+tests/       engine and API tests
+docs/        design, decisions and team split
+```
+
+To understand the design, read [the architecture overview](docs/index.md), then
+[the seating engine](docs/architecture/03-seating-engine.md). If you are building the pages, go straight
+to [the API](docs/architecture/05-api.md). [Team & ownership](docs/team.md) says who is doing what.
+
+## Working on the docs
+
+The docs are Markdown and render on GitHub. To browse them as a site:
+
+```bash
+python3 -m venv .venv && source .venv/bin/activate    # fish: activate.fish
 pip install -r requirements-docs.txt
-
-# live-reloading preview → http://127.0.0.1:8000
-mkdocs serve
-
-# use another port, or expose it on your LAN for teammates
-mkdocs serve -a 0.0.0.0:8001
+mkdocs serve                                          # http://127.0.0.1:8000
 ```
 
-Edit any file in `docs/` and the browser reloads automatically.
-
-### Build and check
-
-```bash
-mkdocs build          # static site in ./site/ (strict mode: fails on broken links/nav)
-```
-
-Optional: publish to GitHub Pages with `mkdocs gh-deploy` (pushes `site/` to the `gh-pages` branch).
-
----
-
-## How the docs are organised
-
-```
-docs/
-  index.md                 # one-page architecture map: start here
-  architecture/
-    01-context.md          # who uses it, what is outside the system
-    02-containers.md       # deployable pieces on AWS
-    03-seating-engine.md   # solver model, re-plan, explanations
-    04-data-model.md       # entities and DynamoDB keys
-    05-api.md              # endpoints and payloads
-    06-flows.md            # sequence diagrams: first plan, re-plan, publish
-  adr/                     # Architecture Decision Records (one per decision)
-  team.md                  # work streams, owners, interfaces
-mkdocs.yml                 # site config + navigation
-```
-
-### Contributing to the docs
-
-- **Changing a design?** Update the relevant `architecture/` page *and* add an ADR in `docs/adr/`
-  (copy the template in `docs/adr/index.md`, take the next number, and add it to `nav` in `mkdocs.yml`).
-- **Diagrams** go in a ```` ```mermaid ```` fenced block, never as images, so they stay diffable.
-- Run `mkdocs build` before pushing. Strict mode catches broken links.
+When a design changes, update its page in `docs/architecture/` and add a short decision record in
+[`docs/adr/`](docs/adr/index.md). Run `mkdocs build` before pushing, because it fails on broken links.

@@ -1,5 +1,10 @@
 # Pre-event prep (before 17 Dec, 8 AM IST)
 
+!!! warning "Partly out of date"
+    This is the checklist from before the event. Two things changed: **Docker is no longer needed**
+    ([ADR 0005](adr/0005-one-lambda.md)), and you should **not** enable IAM Identity Center on a Free
+    plan account, because it can end the free credits. Follow the deploy steps in the README instead.
+
 The rules allow *"learning, planning and practice"* before the start, but **no project code**.
 Account setup and tool installs are fine.
 

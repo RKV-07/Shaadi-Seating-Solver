@@ -53,5 +53,7 @@ nav:
       - 0002 CP-SAT solver: adr/0002-cp-sat-solver.md
       - 0003 LLM only parses rules: adr/0003-llm-only-parses-rules.md
       - 0004 AWS region: adr/0004-aws-region.md
+      - 0005 One Lambda: adr/0005-one-lambda.md
+      - 0006 Rules as penalties: adr/0006-rules-as-penalties.md
   - Team & ownership: team.md
   - Pre-event prep: prep.md

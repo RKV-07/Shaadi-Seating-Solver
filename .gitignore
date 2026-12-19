@@ -3,3 +3,4 @@ site/
 __pycache__/
 cdk.out/
 .pytest_cache/
+infra/build/
