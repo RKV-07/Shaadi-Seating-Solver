@@ -23,7 +23,7 @@ sequenceDiagram
   W->>A: PUT /tables
   A->>D: save tables
   P->>W: write rules in plain words
-  W->>A: POST /rules/parse (planned)
+  W->>A: POST /rules/parse
   A->>B: rule text + family names
   B-->>A: suggested rules
   A-->>W: suggested rules, not saved

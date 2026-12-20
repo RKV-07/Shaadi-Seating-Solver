@@ -7,6 +7,7 @@ from aws_cdk import aws_apigatewayv2 as apigw
 from aws_cdk import aws_cloudfront as cloudfront
 from aws_cdk import aws_cloudfront_origins as origins
 from aws_cdk import aws_dynamodb as dynamodb
+from aws_cdk import aws_iam as iam
 from aws_cdk import aws_lambda as lambda_
 from aws_cdk import aws_logs as logs
 from aws_cdk import aws_s3 as s3
@@ -76,6 +77,8 @@ class ShaadiStack(cdk.Stack):
                 "TABLE_NAME": table.table_name,
                 "BUCKET_NAME": site_bucket.bucket_name,
                 "SITE_URL": site_url,
+                # Which Claude model reads plain-words rules. Override with: cdk deploy -c modelId=...
+                "BEDROCK_MODEL_ID": self.node.try_get_context("modelId") or "anthropic.claude-opus-5-5",
             },
             log_group=log_group,
         )
@@ -84,6 +87,12 @@ class ShaadiStack(cdk.Stack):
         table.grant_read_write_data(api_fn)
         # ...and to write published files, but only under w/, so it can never overwrite the pages.
         site_bucket.grant_put(api_fn, "w/*")
+        # ...and to ask Claude on Bedrock (the bedrock-mantle endpoint) to read rules. Model access
+        # itself is switched on once in the Bedrock console.
+        api_fn.add_to_role_policy(iam.PolicyStatement(
+            actions=["bedrock-mantle:CreateInference"],
+            resources=["*"],  # narrow to the model's ARN once it is known from the first deploy
+        ))
 
         # The public URL. It forwards only the routes we declare.
         http_api = apigw.HttpApi(

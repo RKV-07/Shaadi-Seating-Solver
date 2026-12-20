@@ -9,6 +9,7 @@ ROUTES = {
     "PUT /events/{id}/guests": "put_guests",
     "PUT /events/{id}/tables": "put_tables",
     "PUT /events/{id}/rules": "put_rules",
+    "POST /events/{id}/rules/parse": "parse_rules_text",
     "PATCH /events/{id}/groups/{gid}": "patch_group",
     "POST /events/{id}/plans": "create_plan",
     "GET /events/{id}/plans/{v}": "get_plan",

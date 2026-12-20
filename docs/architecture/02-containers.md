@@ -8,7 +8,7 @@ flowchart LR
   GW --> FN[Lambda<br/>API + engine<br/>Python 3.12 · zip]
   FN --> DDB[(DynamoDB<br/>one table)]
   FN --> LOG[CloudWatch Logs]
-  FN -. planned .-> BR[Bedrock]
+  FN -- rules in plain words --> BR[Bedrock<br/>Claude Opus 5.5]
   FN -- publish --> S3P[(S3<br/>pages + seats.json)]
   WEB -. loaded from .-> CF
   FIND[Seat finder] --> CF[CloudFront] --> S3P
@@ -20,7 +20,7 @@ flowchart LR
 | **Lambda** | Runs our code only while a request is being handled | 2 GB memory, because Lambda gives more CPU with more memory and the solver needs CPU. 29 s timeout |
 | **DynamoDB** | Stores weddings and plans | Pay per request. Deleted with the stack |
 | **CloudWatch Logs** | Keeps what the code prints | Kept for one week. We log routes, never names or tokens |
-| **Bedrock** *(planned)* | Turns rule text into structured rules | Called by one endpoint only |
+| **Bedrock** | Claude Opus 5.5 turns rule text into proposed rules, through the `bedrock-mantle` endpoint | Called by `POST /rules/parse` only, with low effort and a 20 s timeout. The Lambda may call `bedrock-mantle:CreateInference`. Model set by `cdk deploy -c modelId=…` (default `anthropic.claude-opus-5-5`) |
 | **S3** | One private bucket: the planner at `index.html`, the finder at `find.html`, published plans under `w/<publicId>/seats.json` | Nobody can read it directly. The Lambda may write only under `w/`. Deleted with the stack |
 | **CloudFront** | Serves the bucket over HTTPS from locations near the guests, so a hall full of phones never reaches our Lambda | Reads the bucket through Origin Access Control. Every file is cached for 60 s, so a re-publish shows up within a minute |
 

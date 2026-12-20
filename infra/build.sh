@@ -10,7 +10,7 @@ uv pip install --quiet --target build --python-version 3.12 \
 rm -rf build/pandas/tests build/numpy/*/tests
 mkdir build/engine
 cp ../engine/{__init__,rules,solve,report}.py build/engine/
-cp ../api/{handler,routes,store,validate}.py build/
+cp ../api/{handler,routes,rules_ai,store,validate}.py build/
 # The two web pages, as CloudFront will serve them: / is the planner, /find.html the seat finder.
 mkdir pages
 cp ../web/index.html pages/index.html

@@ -11,7 +11,7 @@ long as those stay the same, each of us can work without waiting for the other.
 | API and database | `api/` | Person A | Engine | Done, except rule parsing |
 | AWS account and first deploy | `infra/` | Person B | A working AWS account | To do |
 | Planner page and seat finder | `web/`, `finder/` | Person B | API format only | Done; Publish button still to add |
-| Rules in plain words | `api/` | Person A | Bedrock access | To do |
+| Rules in plain words | `api/` | Person A | Bedrock access | Done locally, not deployed |
 | Publish and page hosting | `api/`, `infra/` | Person A | First deploy | Done locally, not deployed |
 | Demo data, video, submission | | Both | Everything above | To do |
 

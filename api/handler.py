@@ -5,6 +5,7 @@ import hmac
 import json
 import secrets
 
+import rules_ai
 import store
 from engine import solve
 from routes import ROUTES
@@ -64,6 +65,18 @@ def put_rules(req):
     rules = parse_rules(req["body"].get("rules"), group_ids)
     store.replace_items(req["event_id"], "RULE", "ruleId", rules)
     return 200, {"rules": rules}
+
+
+def parse_rules_text(req):
+    """Plain words in, proposed rules out. Nothing is saved: Priya confirms, then PUT /rules saves."""
+    words = req["body"].get("text")
+    # Not text(): it squeezes newlines, and one rule per line is how people write lists.
+    need(isinstance(words, str) and words.strip(), "Rule text is missing")
+    need(len(words) <= rules_ai.MAX_TEXT, f"Rule text is too long (at most {rules_ai.MAX_TEXT} characters)")
+    groups = store.load_items(req["event_id"], "GROUP")
+    need(groups, "Add guests first, so the rules can name their families")
+    tags = {t for table in store.load_items(req["event_id"], "TABLE") for t in table["tags"]}
+    return 200, rules_ai.parse(words, groups, tags)
 
 
 def patch_group(req):

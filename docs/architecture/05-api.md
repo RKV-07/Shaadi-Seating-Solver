@@ -16,7 +16,7 @@ route under `/events/{id}` needs it as `Authorization: Bearer <editToken>`.
 | `PATCH` | `/events/{id}/groups/{gid}` | Changes `locked` or `needsAccessible` on a family |
 | `POST` | `/events/{id}/plans` | Makes a plan and saves it as the next version |
 | `GET` | `/events/{id}/plans/{v}` | Returns one version |
-| `POST` | `/events/{id}/rules/parse` | *Planned.* Plain words to suggested rules, not saved |
+| `POST` | `/events/{id}/rules/parse` | Plain words to proposed rules, not saved |
 | `POST` | `/events/{id}/publish` | Writes the current plan to the public `seats.json` |
 
 `PUT` always **replaces the whole list**. To add one family, send the full list with that family in it.
@@ -106,6 +106,33 @@ Every error looks like `{ "error": "a sentence you can show to Priya" }`.
 | 401 | The token is missing or wrong, or there is no such wedding |
 | 404 | No such family or plan version |
 | 422 | No plan is possible. `blockers` lists the reasons, and nothing is saved |
+
+## Rules in plain words
+
+```json
+// POST /events/{id}/rules/parse
+{ "text": "Mamaji and Chachaji haven't spoken since 2019. Nani must sit near a heater." }
+
+// 200
+{ "rules": [
+    { "type": "APART", "groupIds": ["g_mama", "g_chacha"], "tag": null, "hard": true,
+      "sourceText": "Mamaji and Chachaji haven't spoken since 2019", "confirmed": false },
+    { "type": "NEAR", "groupIds": ["solo_nani"], "tag": "heater", "hard": true,
+      "sourceText": "Nani must sit near a heater", "confirmed": false } ],
+  "unread": [],
+  "parser": "claude" }
+```
+
+**Nothing is saved.** The planner shows each proposal; Priya confirms or discards it, and the confirmed
+list is saved with `PUT /rules`, which accepts these objects as they are.
+
+- Claude (Claude Opus 5.5 on Amazon Bedrock) reads the text. Its reply must follow a JSON schema built
+  for this wedding, so it can only name families and table tags that exist. The API then re-checks
+  every rule; anything the engine cannot use goes into `unread` with its original words.
+- `parser` says who read the text. It is `keywords` when no model is configured (the laptop server), or
+  when Bedrock is unreachable or declines; a `notice` then explains the fallback. Keywords catch the
+  common phrasings only, so `unread` grows.
+- It needs guests first, because rules name families. Text is at most 2,000 characters.
 
 ## Publish
 
