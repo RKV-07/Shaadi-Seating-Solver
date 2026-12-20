@@ -3,6 +3,11 @@
 In this tutorial you run the API on your own computer, seat a small wedding, and then handle a family that
 arrives late. It takes about five minutes and needs no AWS account.
 
+!!! tip "Just want to see it?"
+    After step 1, open http://127.0.0.1:8080/ and press **Load the demo wedding**, confirm the rules,
+    press **Make the plan**, then **A family of 4 arrives late**. The steps below do the same through the
+    API, so you can see every request.
+
 ## Before you begin
 
 Install these tools:

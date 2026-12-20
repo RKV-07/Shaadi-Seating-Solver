@@ -60,7 +60,7 @@ can guarantee that tables don't overflow and that the rules are weighed the same
 | Seating engine: first plan, re-plan, reasons, diff | `engine/` | ✅ Built and tested |
 | API: events, guests, tables, rules, plans | `api/` | ✅ Built, runs on a laptop |
 | AWS setup: Lambda, API Gateway, DynamoDB, S3, CloudFront | `infra/` | 🟡 Written, not deployed yet |
-| Rules in plain words (Bedrock) | `api/` | ⬜ Not started; send structured rules for now |
+| Rules in plain words (Bedrock) | `api/` | ✅ Built; Claude on Bedrock, keyword reader as fallback. Not yet tried on AWS |
 | Publishing `seats.json` | `api/`, `infra/` | ✅ Built, runs on a laptop |
 | Planner page and seat finder | `web/`, `finder/` | ✅ Built; the planner has no Publish button yet |
 
@@ -77,7 +77,13 @@ a pretend DynamoDB in memory, so all data is lost when you stop it.
 uv run --no-project --python 3.12 --with-requirements requirements-dev.txt python api/local.py
 ```
 
-In a second terminal, seat a tiny wedding (uses `jq`):
+**The quickest look:** open http://127.0.0.1:8080/ and press **Load the demo wedding**. It sets up 29 guests,
+7 tables and six family wishes, and reads the wishes into rules. Confirm them, press **Make the plan**, then
+press **A family of 4 arrives late** to watch the re-plan: *"3 guests moved, 2 place cards to reprint"*,
+with every rule kept. Your own guest list can be pasted, uploaded as a `.csv` or `.txt` file, or dropped on
+the guest box.
+
+Or, in a second terminal, seat a tiny wedding through the API (uses `jq`):
 
 ```bash
 API=http://127.0.0.1:8080

@@ -71,6 +71,15 @@
   @media (max-width: 640px) { .hero .mandala { width: 180px; height: 180px; } .hero .m-left { left: -110px; } .hero .m-right { right: -110px; } }
 
   .notice { max-width: 1280px; margin: 0 auto; padding: 0 24px; }
+  /* the demo bar: an ivory strip with the gold double rule, just under the header */
+  .demo-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; margin-top: 20px;
+              background: var(--card); border: 1px solid var(--line); outline: 1px solid rgba(201,161,74,.35); outline-offset: -6px;
+              border-radius: 4px; padding: 16px 20px; box-shadow: 0 10px 24px -18px rgba(74,10,28,.35); }
+  .demo-text { margin: 0; font-family: var(--display); font-size: 1.2rem; font-weight: 600; color: var(--sindoor-deep); }
+  .demo-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  .upload { display: inline-flex; align-items: center; }
+  .upload:focus-within { outline: 3px solid var(--gold); outline-offset: 2px; }  /* the hidden file input has focus */
+  textarea.drop { border-color: var(--gold); box-shadow: 0 0 0 4px rgba(201,161,74,.3); background: #fffaee; }
   .sample { background: var(--cream); color: var(--sindoor-deep); border-left: 4px solid var(--gold);
             padding: 8px 12px; margin-top: 16px; border-radius: 0 6px 6px 0; font-size: .9rem; }
 
@@ -218,6 +227,16 @@
 </header>
 
 <div class="notice">
+  <section class="demo-bar reveal" style="--d:3" aria-label="Demo">
+    <div>
+      <p class="eyebrow">See it in one click</p>
+      <p class="demo-text">A wedding of 29 guests, 7 tables and six family wishes, ready to seat.</p>
+    </div>
+    <div class="demo-actions">
+      <button type="button" class="btn primary" id="demo-load">Load the demo wedding</button>
+      <button type="button" class="btn" id="demo-late" disabled>A family of 4 arrives late</button>
+    </div>
+  </section>
   <div id="sample-banner" class="sample" hidden>
     Sample data. Nothing is saved or sent anywhere. To use the real API, set <code>API_URL</code> at the top of this page's script.
   </div>
@@ -230,7 +249,11 @@
       <p class="hint">Paste a CSV with a header row. Only <code>name</code> is required; <code>family</code>, <code>side</code> and <code>accessible</code> are optional.</p>
       <label for="csv" class="sr">Guest list as CSV</label>
       <textarea id="csv" spellcheck="false" placeholder="name,family,side,accessible&#10;Rohit,Sharma,groom,&#10;Dadaji,Sharma,groom,yes&#10;Nani,,bride,"></textarea>
-      <div class="row"><button type="button" class="btn" id="load-guests">Load guests</button></div>
+      <div class="row">
+        <button type="button" class="btn" id="load-guests">Load guests</button>
+        <label class="btn quiet upload">Upload .csv or .txt<input type="file" id="csv-file" accept=".csv,.txt,text/csv,text/plain" class="sr"></label>
+      </div>
+      <p class="hint" style="margin-top:6px">Or drop a file on the box. A plain list with one name per line works too.</p>
     </section>
 
     <section class="panel reveal" style="--d:4" aria-labelledby="tables-h">
@@ -313,6 +336,56 @@ const SAMPLE_CSV = [
 const SAMPLE_TABLES = "T1 8 heater\nT2 8 accessible\nT3 6\nT4 6 near_gate";
 const SAMPLE_RULES = "Mamaji and Chachaji haven't spoken since 2019. Nani must sit near a heater.";
 
+/* -------------------- the demo wedding: one click sets it all up --------------------
+   Tested against the real engine: the first plan keeps every rule, and when the Sharmas
+   (4) arrive late with Nani locked, the re-plan reads "3 guests moved, 2 place cards to
+   reprint". Change the data and that outcome may change. */
+const DEMO = {
+  name: "Ananya weds Arjun",
+  csv: [
+    "name,family,side,accessible",
+    "Mamaji,Mama,bride,",
+    "Mamiji,Mama,bride,",
+    "Rinku,Mama,bride,",
+    "Chachaji,Chacha,bride,",
+    "Chachiji,Chacha,bride,",
+    "Bunty,Chacha,bride,",
+    "Dadaji,Grandparents,bride,yes",
+    "Dadiji,Grandparents,bride,",
+    "Nani,,bride,",
+    "Sanjay Kapoor,Kapoor,bride,",
+    "Ritu Kapoor,Kapoor,bride,",
+    "Ishaan Kapoor,Kapoor,bride,",
+    "Vikram Malhotra,Malhotra,bride,",
+    "Neelam Malhotra,Malhotra,bride,",
+    "Priya Iyer,Iyer,bride,",
+    "Lakshmi Iyer,Iyer,bride,",
+    "Venkat Iyer,Iyer,bride,",
+    "Rahul Verma,Verma,groom,",
+    "Pooja Verma,Verma,groom,",
+    "Aarav Verma,Verma,groom,",
+    "Anil Rao,Rao,groom,",
+    "Sunita Rao,Rao,groom,",
+    "Karthik Rao,Rao,groom,",
+    "Meera Rao,Rao,groom,",
+    "Kunal,Office friends,groom,",
+    "Sneha,Office friends,groom,",
+    "Dev,Office friends,groom,",
+    "Zoya,Office friends,groom,",
+    "Kamla Devi,,groom,",
+  ].join("\n"),
+  tables: "T1 6 accessible\nT2 6 heater\nT3 6 heater\nT4 6\nT5 6\nT6 6 gate\nT7 6 stage",
+  rules: [
+    "Mamaji and Chachaji haven't spoken since 2019.",
+    "Nani must sit near the heater.",
+    "Keep the Vermas away from the gate.",
+    "The Kapoors and the Malhotras want to sit together.",
+    "Kamla Devi would like to be near the stage.",
+    "Please seat the photographer close to the cake.",
+  ].join("\n"),
+  late: ["Rohit Sharma,Sharma,groom,", "Neha Sharma,Sharma,groom,", "Kabir Sharma,Sharma,groom,", "Myra Sharma,Sharma,groom,"].join("\n"),
+};
+
 /* ------------------------------ helpers ------------------------------ */
 const $ = (id) => document.getElementById(id);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -342,6 +415,7 @@ const state = {
   plan: null,
   guestsDirty: false, tablesDirty: false,
   busy: false,
+  demo: false,          // true once the demo wedding is loaded on this page
 };
 
 /* ------------------------ parsing what Priya types ------------------------ */
@@ -683,6 +757,8 @@ function setBusy(on) {
   state.busy = on;
   for (const id of ["load-guests", "load-tables", "read-rules", "make-plan"]) $(id).disabled = on;
   $("replan").disabled = on || !state.plan;
+  $("demo-load").disabled = on;
+  $("demo-late").disabled = on || !state.plan || !state.demo;
   document.querySelectorAll(".lock, .rule button, .rule select").forEach((b) => { b.disabled = on; });
 }
 
@@ -853,6 +929,52 @@ const confirmRule = (i) => guarded(async () => {
 const discardRule = (i) => { state.suggestions.splice(i, 1); render(); };
 const removeRule = (i) => guarded(async () => saveRules(state.rules.filter((_, j) => j !== i)));
 
+/* ------------------------------ demo and upload ------------------------------ */
+function loadDemo() {
+  if (state.plan && !confirm("Start the demo wedding? This page switches to a new wedding; your current one stays saved on the server.")) return;
+  return guarded(async () => {
+    if (SAMPLE) Object.assign(mock, { groups: [], tables: [], rules: [], plans: [], ruleSeq: 0 });
+    state.event = await api.createEvent(DEMO.name);  // a fresh wedding every time, so the demo starts clean
+    if (!SAMPLE) { try { localStorage.setItem(STORE_KEY, JSON.stringify(state.event)); } catch (e) { /* private mode */ } }
+    Object.assign(state, { groups: [], tables: [], rules: [], plan: null, suggestions: [], unread: [], demo: true });
+    $("csv").value = DEMO.csv; $("tables-text").value = DEMO.tables; $("rules-text").value = DEMO.rules;
+    state.guestsDirty = state.tablesDirty = true;
+    await syncLists();
+    const res = await api.parseRules(DEMO.rules);
+    state.suggestions = res.rules.map((r) => ({ tag: null, ...r, confirmed: false }));
+    state.unread = res.unread || [];
+    const guests = state.groups.reduce((n, g) => n + g.guests.length, 0);
+    showMessage(`${DEMO.name}: ${plural(guests, "guest")} in ${plural(state.groups.length, "family", "families")}, ${plural(state.tables.length, "table")}. ` +
+      "Check the rules that were read, confirm them, then press Make the plan.", "info");
+    $("rules-h").scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+}
+
+// The demo's big moment: a family confirms late, and the plan changes as little as possible.
+const lateFamily = () => guarded(async () => {
+  if (!state.plan) throw new Error("Make the first plan, then try this.");
+  const nani = state.groups.find((g) => g.groupId === "solo_nani");
+  if (nani && !nani.locked) nani.locked = (await api.patchGroup("solo_nani", { locked: true })).locked;
+  if (!$("csv").value.includes("Rohit Sharma")) $("csv").value = $("csv").value.trimEnd() + "\n" + DEMO.late;
+  state.guestsDirty = true;
+  await syncLists();
+  state.plan = await api.makePlan("replan");
+  showMessage("The Sharmas (4) are coming after all. Nani's seat by the heater is locked, and the plan changed as little as possible.", "info");
+  $("headline").scrollIntoView({ behavior: "smooth", block: "center" });
+});
+
+// A guest list from a file: a CSV with a header row, or a plain list with one name per line.
+const MAX_FILE = 1024 * 1024;
+async function useGuestFile(file) {
+  if (!file) return;
+  if (file.size > MAX_FILE) { showMessage("That file is over 1 MB. A guest list should be much smaller.", "error"); return; }
+  let text = (await file.text()).replace(/^\ufeff/, "").trim();
+  const first = (text.split(/\r?\n/)[0] || "").toLowerCase();
+  if (!/(^|[,\t])\s*name\s*([,\t]|$)/.test(first)) text = "name\n" + text;  // no header: one guest per line
+  $("csv").value = text;
+  await loadGuests();
+}
+
 const toggleLock = (gid) => guarded(async () => {
   const g = state.groups.find((x) => x.groupId === gid);
   const updated = await api.patchGroup(gid, { locked: !g.locked });
@@ -867,6 +989,16 @@ $("make-plan").addEventListener("click", () => makePlan("fresh"));
 $("replan").addEventListener("click", () => makePlan("replan"));
 $("csv").addEventListener("input", () => { state.guestsDirty = true; });
 $("tables-text").addEventListener("input", () => { state.tablesDirty = true; });
+$("demo-load").addEventListener("click", loadDemo);
+$("demo-late").addEventListener("click", lateFamily);
+$("csv-file").addEventListener("change", (e) => { useGuestFile(e.target.files[0]); e.target.value = ""; });
+// Dropping a file on the guest box works too.
+$("csv").addEventListener("dragover", (e) => { e.preventDefault(); $("csv").classList.add("drop"); });
+$("csv").addEventListener("dragleave", () => $("csv").classList.remove("drop"));
+$("csv").addEventListener("drop", (e) => {
+  e.preventDefault(); $("csv").classList.remove("drop");
+  if (e.dataTransfer.files.length) useGuestFile(e.dataTransfer.files[0]);
+});
 
 async function start() {
   if (SAMPLE) {
