@@ -3,6 +3,8 @@ import base64
 import hashlib
 import hmac
 import json
+import re
+from pathlib import Path
 import secrets
 
 import rules_ai
@@ -131,9 +133,45 @@ def publish(req):
     seats = sorted(({"name": p["name"], "table": plan["assignments"][g["groupId"]]}
                     for g in groups for p in g["guests"]), key=lambda s: s["name"].casefold())
     store.publish_seats(meta["publicId"], {"event": meta["name"], "seats": seats})
-    return 200, {"version": plan["version"], "guests": len(seats),
-                 "finderUrl": f"{store.site_url()}/find.html?e={meta['publicId']}"}
+    site_url = (
+        f"https://{req['domain_name']}"
+        if req.get("domain_name")
+        else store.site_url()
+    )
+    return 200, {
+        "version": plan["version"],
+        "guests": len(seats),
+        "finderUrl": f"{site_url}/find.html?e={meta['publicId']}",
+    }
 
+
+
+
+def _site_file(name):
+    path = Path(__file__).resolve().parent / "site" / name
+    try:
+        return path.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        raise ApiError(404, "Website page not found")
+
+
+def serve_planner(_req):
+    return 200, "text/html; charset=utf-8", _site_file("index.html")
+
+
+def serve_finder(_req):
+    return 200, "text/html; charset=utf-8", _site_file("find.html")
+
+
+def get_public_seats(req):
+    public_id = req["params"].get("publicId", "")
+    # token_urlsafe(16) produces 22 URL-safe characters. Never accept arbitrary S3 keys.
+    if not isinstance(public_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{20,64}", public_id):
+        raise ApiError(404, "Published seating list not found")
+    payload = store.read_published_seats(public_id)
+    if payload is None:
+        raise ApiError(404, "Published seating list not found")
+    return 200, "application/json; charset=utf-8", payload
 
 def hash_token(token):
     return hashlib.sha256(token.encode()).hexdigest()
@@ -168,6 +206,19 @@ def respond(status, body):
             "body": json.dumps(body, ensure_ascii=False)}
 
 
+def respond_content(status, content_type, body):
+    """Return already-encoded HTML or JSON without double-encoding it."""
+    return {
+        "statusCode": status,
+        "headers": {
+            "content-type": content_type,
+            "cache-control": "public, max-age=60",
+            "x-content-type-options": "nosniff",
+        },
+        "body": body,
+    }
+
+
 def handler(event, context):
     route = event["routeKey"]  # e.g. "GET /events/{id}"
     print("request", route)  # goes to CloudWatch Logs; never print tokens or guest names
@@ -175,11 +226,20 @@ def handler(event, context):
         if route not in ROUTES:
             raise ApiError(404, "not found")
         params = event.get("pathParameters") or {}
-        req = {"params": params, "event_id": params.get("id")}
+        request_context = event.get("requestContext") or {}
+        req = {
+            "params": params,
+            "event_id": params.get("id"),
+            "domain_name": request_context.get("domainName"),
+        }
         if req["event_id"]:
             req["meta"] = check_token(req["event_id"], event.get("headers") or {})
         req["body"] = read_body(event)
         action = globals()[ROUTES[route]]  # the function above with that name
-        return respond(*action(req))
+        result = action(req)
+        if len(result) == 3:
+            status, content_type, body = result
+            return respond_content(status, content_type, body)
+        return respond(*result)
     except ApiError as error:
         return respond(error.status, error.body)

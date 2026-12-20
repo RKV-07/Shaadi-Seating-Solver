@@ -1,8 +1,8 @@
-"""Every API route and the function in handler.py that answers it.
-
-infra/stack.py reads this list too, so a new route is added in one place only.
-"""
+"""Every API route and the function in handler.py that answers it."""
 ROUTES = {
+    "GET /": "serve_planner",
+    "GET /find.html": "serve_finder",
+    "GET /w/{publicId}/seats.json": "get_public_seats",
     "GET /health": "health",
     "POST /events": "create_event",
     "GET /events/{id}": "get_event",

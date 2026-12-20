@@ -318,7 +318,7 @@
    or http://127.0.0.1:8080 for the laptop server. When the page is hosted
    on CloudFront, config.js fills it in for you.
 ------------------------------------------------------------------- */
-const API_URL = (window.SHAADI_CONFIG && window.SHAADI_CONFIG.apiUrl) || "";
+const API_URL = (window.SHAADI_CONFIG && window.SHAADI_CONFIG.apiUrl) || (window.location.hostname.endsWith("amazonaws.com") ? window.location.origin : "");
 
 const SAMPLE = !API_URL;
 const STORE_KEY = "shaadi-seating.event";

@@ -10,6 +10,7 @@ from decimal import Decimal
 
 import boto3
 from boto3.dynamodb.conditions import Key
+from botocore.exceptions import ClientError
 
 _table = None
 _s3 = None
@@ -138,3 +139,21 @@ def publish_seats(public_id, data):
         # CloudFront and phones may keep a copy for 60 s, so a re-publish shows up within a minute.
         CacheControl="public, max-age=60",
     )
+
+
+def read_published_seats(public_id):
+    """Read one intentionally published guest list from the private S3 bucket."""
+    global _s3
+    if _s3 is None:
+        _s3 = boto3.client("s3")
+    try:
+        reply = _s3.get_object(
+            Bucket=os.environ["BUCKET_NAME"],
+            Key=f"w/{public_id}/seats.json",
+        )
+    except ClientError as error:
+        code = error.response.get("Error", {}).get("Code", "")
+        if code in ("NoSuchKey", "404", "NotFound"):
+            return None
+        raise
+    return reply["Body"].read().decode("utf-8")
