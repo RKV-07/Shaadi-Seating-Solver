@@ -72,7 +72,7 @@ Shaadi Seating is being built for Winter Hacks 2026 (AWS × WeMakeDevs), 17 to 2
 | API | Available locally |
 | AWS deployment | Defined in code, not yet deployed |
 | Rules in plain words (Amazon Bedrock) | Planned |
-| Planner page, seat finder and publishing | Planned |
+| Planner page, seat finder and publishing | Available locally |
 
 ## Find your way around
 

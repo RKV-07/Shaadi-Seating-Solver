@@ -1,5 +1,6 @@
 import json
 
+import boto3
 import pytest
 from moto import mock_aws
 
@@ -23,7 +24,7 @@ RULES = [{"type": "APART", "groupIds": ["g_mama", "g_chacha"], "hard": True},
 def call():
     """Calls the API exactly as API Gateway would, against a fake DynamoDB."""
     with mock_aws():
-        store._table = None
+        store._table = store._s3 = None
         create_table()
 
         def send(method, path, body=None, token=None):
@@ -33,7 +34,7 @@ def call():
             return reply["statusCode"], json.loads(reply["body"])
 
         yield send
-        store._table = None
+        store._table = store._s3 = None
 
 
 @pytest.fixture
@@ -123,3 +124,35 @@ def test_missing_things_are_404(wedding):
     assert wedding("PATCH", "/groups/g_ghost", {"locked": True})[0] == 404
     assert wedding("GET", "/plans/9")[0] == 404
     assert wedding("GET", "/plans/abc")[0] == 404
+
+
+def published(public_id):
+    obj = boto3.client("s3").get_object(Bucket="local-site", Key=f"w/{public_id}/seats.json")
+    return obj, json.loads(obj["Body"].read())
+
+
+def test_publish(wedding):
+    assert wedding("POST", "/publish")[1] == {"error": "Make a plan before publishing"}
+    _, plan = wedding("POST", "/plans", {"mode": "fresh"})
+    public_id = wedding("GET", "")[1]["publicId"]
+
+    status, reply = wedding("POST", "/publish")
+    assert (status, reply["version"], reply["guests"]) == (200, 1, 5)
+    assert reply["finderUrl"] == f"http://127.0.0.1:8080/find.html?e={public_id}"
+
+    obj, data = published(public_id)
+    assert data["event"] == "Ananya weds Arjun"
+    assert [s["name"] for s in data["seats"]] == ["Chachaji", "Chachiji", "Mamaji", "Mamiji", "Nani"]
+    assert {s["name"]: s["table"] for s in data["seats"]}["Nani"] == plan["assignments"]["solo_nani"]
+    assert set(data["seats"][0]) == {"name", "table"}  # nothing private leaks into the public file
+    assert obj["CacheControl"] == "public, max-age=60"
+
+    # A late family has no table until the next plan, so publishing must refuse.
+    wedding("PUT", "/guests", {"csv": CSV + "Rohit,Sharma,groom,\n"})
+    status, reply = wedding("POST", "/publish")
+    assert status == 400 and "Sharma" in reply["error"]
+
+
+def test_publish_needs_the_token(call):
+    _, made = call("POST", "/events", {"name": "X"})
+    assert call("POST", f"/events/{made['eventId']}/publish")[0] == 401

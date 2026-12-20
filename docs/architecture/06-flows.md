@@ -68,7 +68,7 @@ sequenceDiagram
 Adding a family means sending the whole guest list again. Families keep the same id as long as their
 name is unchanged, so their locks and rules survive.
 
-## C. Publishing and finding a seat (planned)
+## C. Publishing and finding a seat
 
 Publishing copies names and table numbers into one public file. Guests only ever read that file.
 

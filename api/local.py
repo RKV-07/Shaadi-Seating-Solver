@@ -12,7 +12,8 @@ from urllib.parse import unquote
 sys.path.insert(0, str(Path(__file__).parent.parent))
 # Fake credentials, so this can never touch a real AWS account.
 os.environ.update(AWS_ACCESS_KEY_ID="local", AWS_SECRET_ACCESS_KEY="local",
-                  AWS_DEFAULT_REGION="ap-south-1", TABLE_NAME="local")
+                  AWS_DEFAULT_REGION="ap-south-1", TABLE_NAME="local",
+                  BUCKET_NAME="local-site", SITE_URL="http://127.0.0.1:8080")
 os.environ.pop("AWS_PROFILE", None)
 
 import boto3  # noqa: E402
@@ -28,6 +29,9 @@ def create_table():
                    {"AttributeName": "SK", "KeyType": "RANGE"}],
         AttributeDefinitions=[{"AttributeName": "PK", "AttributeType": "S"},
                               {"AttributeName": "SK", "AttributeType": "S"}])
+    # Published seats.json files go here (a fake bucket, like the fake table).
+    boto3.client("s3").create_bucket(Bucket=os.environ["BUCKET_NAME"],
+                                     CreateBucketConfiguration={"LocationConstraint": "ap-south-1"})
 
 
 def to_lambda_event(method, path, headers, body):
@@ -43,6 +47,11 @@ def to_lambda_event(method, path, headers, body):
     return event
 
 
+ROOT = Path(__file__).parent.parent
+PAGES = {"/": ROOT / "web/index.html", "/index.html": ROOT / "web/index.html",
+         "/find.html": ROOT / "finder/index.html"}
+
+
 class Local(BaseHTTPRequestHandler):
     def reply(self, status, body=""):
         self.send_response(status)
@@ -53,7 +62,31 @@ class Local(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body.encode())
 
+    def serve_site(self):
+        """Play CloudFront: the two pages, config.js and published seats.json, like the real site.
+        Returns False when the path is an API route instead."""
+        path = self.path.split("?")[0]
+        if path == "/config.js":
+            data, kind = b'window.SHAADI_CONFIG = { apiUrl: "http://127.0.0.1:8080" };', "text/javascript"
+        elif path in PAGES:
+            data, kind = PAGES[path].read_bytes(), "text/html; charset=utf-8"
+        elif path.startswith("/w/") and path.endswith("/seats.json"):
+            try:
+                obj = boto3.client("s3").get_object(Bucket=os.environ["BUCKET_NAME"], Key=path[1:])
+            except boto3.client("s3").exceptions.NoSuchKey:
+                return self.reply(404, '{"error": "Not published"}') or True
+            data, kind = obj["Body"].read(), "application/json"
+        else:
+            return False
+        self.send_response(200)
+        self.send_header("content-type", kind)
+        self.end_headers()
+        self.wfile.write(data)
+        return True
+
     def run(self):
+        if self.command == "GET" and self.serve_site():
+            return
         body = self.rfile.read(int(self.headers.get("content-length") or 0)).decode()
         result = handler(to_lambda_event(self.command, self.path, self.headers, body), None)
         self.reply(result["statusCode"], result["body"])
@@ -67,7 +100,7 @@ class Local(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     with mock_aws():
         create_table()
-        print("API running at http://127.0.0.1:8080 (Ctrl+C to stop)")
+        print("Planner at http://127.0.0.1:8080/ , API on the same address (Ctrl+C to stop)")
         try:
             HTTPServer(("127.0.0.1", 8080), Local).serve_forever()
         except KeyboardInterrupt:

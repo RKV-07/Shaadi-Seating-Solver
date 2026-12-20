@@ -4,6 +4,7 @@ One table holds everything. Every item of one wedding shares the partition key
 PK = EVENT#<id>, and the sort key SK says what it is: META, GROUP#.., TABLE#.., RULE#.., PLAN#..
 So a single query loads a whole wedding.
 """
+import json
 import os
 from decimal import Decimal
 
@@ -11,6 +12,7 @@ import boto3
 from boto3.dynamodb.conditions import Key
 
 _table = None
+_s3 = None
 
 
 def table():
@@ -114,3 +116,25 @@ def save_plan(event_id, plan):
         ExpressionAttributeValues={":v": plan["version"]},
     )
     return plan
+
+
+# ---- The published seat list lives in S3, not DynamoDB: guests read it through CloudFront,
+# ---- so a busy wedding hall never calls our Lambda or our database.
+
+def site_url():
+    """The CloudFront address that serves our pages and the published files."""
+    return os.environ["SITE_URL"]
+
+
+def publish_seats(public_id, data):
+    global _s3
+    if _s3 is None:
+        _s3 = boto3.client("s3")
+    _s3.put_object(
+        Bucket=os.environ["BUCKET_NAME"],
+        Key=f"w/{public_id}/seats.json",
+        Body=json.dumps(data, ensure_ascii=False).encode(),
+        ContentType="application/json; charset=utf-8",
+        # CloudFront and phones may keep a copy for 60 s, so a re-publish shows up within a minute.
+        CacheControl="public, max-age=60",
+    )

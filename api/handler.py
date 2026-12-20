@@ -105,6 +105,23 @@ def get_plan(req):
     return 200, plan
 
 
+def publish(req):
+    """Copy names and table numbers of the current plan into the one public file guests read."""
+    event_id, meta = req["event_id"], req["meta"]
+    plan = store.get_plan(event_id, meta["currentVersion"])
+    need(plan, "Make a plan before publishing")
+    groups = store.load_items(event_id, "GROUP")
+    # A family added after the last plan has no table. Publishing would leave them out, so stop.
+    unseated = [g["label"] for g in groups if g["groupId"] not in plan["assignments"]]
+    need(not unseated, f"Re-plan first: {', '.join(unseated[:3])} not seated yet")
+
+    seats = sorted(({"name": p["name"], "table": plan["assignments"][g["groupId"]]}
+                    for g in groups for p in g["guests"]), key=lambda s: s["name"].casefold())
+    store.publish_seats(meta["publicId"], {"event": meta["name"], "seats": seats})
+    return 200, {"version": plan["version"], "guests": len(seats),
+                 "finderUrl": f"{store.site_url()}/find.html?e={meta['publicId']}"}
+
+
 def hash_token(token):
     return hashlib.sha256(token.encode()).hexdigest()
 

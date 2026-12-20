@@ -8,18 +8,18 @@ long as those stay the same, each of us can work without waiting for the other.
 | Work | Folder | Owner | Needs | Status |
 |------|--------|-------|-------|--------|
 | Seating engine | `engine/` | Person A | Nothing | Done |
-| API and database | `api/` | Person A | Engine | Done, except rule parsing and publish |
+| API and database | `api/` | Person A | Engine | Done, except rule parsing |
 | AWS account and first deploy | `infra/` | Person B | A working AWS account | To do |
-| Planner page and seat finder | `web/`, `finder/` | Person B | API format only | To do |
+| Planner page and seat finder | `web/`, `finder/` | Person B | API format only | Done; Publish button still to add |
 | Rules in plain words | `api/` | Person A | Bedrock access | To do |
-| Publish and page hosting | `api/`, `infra/` | Not assigned | First deploy | To do |
+| Publish and page hosting | `api/`, `infra/` | Person A | First deploy | Done locally, not deployed |
 | Demo data, video, submission | | Both | Everything above | To do |
 
 ## The formats we agreed on
 
 1. **Rules**: [Data model, Rules](architecture/04-data-model.md#rules). Shared by the page, the parser and the engine.
 2. **Plan replies**: [API, Plans](architecture/05-api.md#plans). What the planner page draws.
-3. **`seats.json`**: [API, Published file](architecture/05-api.md#published-file-planned). What the seat finder reads.
+3. **`seats.json`**: [API, Published file](architecture/05-api.md#published-file). What the seat finder reads.
 
 Tell the other person before changing any of these.
 

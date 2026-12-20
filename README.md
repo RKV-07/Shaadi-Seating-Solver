@@ -59,10 +59,10 @@ can guarantee that tables don't overflow and that the rules are weighed the same
 |------|--------|--------|
 | Seating engine: first plan, re-plan, reasons, diff | `engine/` | ✅ Built and tested |
 | API: events, guests, tables, rules, plans | `api/` | ✅ Built, runs on a laptop |
-| AWS setup: Lambda, API Gateway, DynamoDB | `infra/` | 🟡 Written, not deployed yet |
+| AWS setup: Lambda, API Gateway, DynamoDB, S3, CloudFront | `infra/` | 🟡 Written, not deployed yet |
 | Rules in plain words (Bedrock) | `api/` | ⬜ Not started; send structured rules for now |
-| Publishing `seats.json` | `api/`, `infra/` | ⬜ Not started |
-| Planner page and seat finder | `web/`, `finder/` | ⬜ Not started |
+| Publishing `seats.json` | `api/`, `infra/` | ✅ Built, runs on a laptop |
+| Planner page and seat finder | `web/`, `finder/` | ✅ Built; the planner has no Publish button yet |
 
 Measured on a laptop over 20 generated weddings with 400 guests, 50 tables and 30 rules: every first plan
 and every re-plan took under 2 seconds, and adding a late family of six moved 0 to 5 guests.

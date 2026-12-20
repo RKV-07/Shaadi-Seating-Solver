@@ -12,4 +12,5 @@ ROUTES = {
     "PATCH /events/{id}/groups/{gid}": "patch_group",
     "POST /events/{id}/plans": "create_plan",
     "GET /events/{id}/plans/{v}": "get_plan",
+    "POST /events/{id}/publish": "publish",
 }

@@ -4,3 +4,4 @@ __pycache__/
 cdk.out/
 .pytest_cache/
 infra/build/
+infra/pages/

@@ -17,7 +17,7 @@ route under `/events/{id}` needs it as `Authorization: Bearer <editToken>`.
 | `POST` | `/events/{id}/plans` | Makes a plan and saves it as the next version |
 | `GET` | `/events/{id}/plans/{v}` | Returns one version |
 | `POST` | `/events/{id}/rules/parse` | *Planned.* Plain words to suggested rules, not saved |
-| `POST` | `/events/{id}/publish` | *Planned.* Writes the public `seats.json` |
+| `POST` | `/events/{id}/publish` | Writes the current plan to the public `seats.json` |
 
 `PUT` always **replaces the whole list**. To add one family, send the full list with that family in it.
 
@@ -107,9 +107,28 @@ Every error looks like `{ "error": "a sentence you can show to Priya" }`.
 | 404 | No such family or plan version |
 | 422 | No plan is possible. `blockers` lists the reasons, and nothing is saved |
 
-## Published file (planned)
+## Publish
+
+```json
+// POST /events/{id}/publish   (no body)
+
+// 200
+{ "version": 3, "guests": 412,
+  "finderUrl": "https://<site>/find.html?e=<publicId>" }
+```
+
+Copies the **current** plan into `w/<publicId>/seats.json` in the site bucket, replacing any earlier
+copy. Send `finderUrl` to guests. Publishing again after a re-plan updates the same link; phones and
+CloudFront may keep the old copy for up to 60 seconds.
+
+It answers `400` when there is no plan yet, or when a family was added after the last plan and so has
+no table. Re-plan, then publish.
+
+## Published file
 
 ```json
 { "event": "Ananya weds Arjun",
   "seats": [ { "name": "Kamla Devi", "table": "T2" } ] }
 ```
+
+Names and table numbers only, sorted by name. No families, sides, accessibility needs or tokens.

@@ -9,8 +9,9 @@ flowchart LR
   FN --> DDB[(DynamoDB<br/>one table)]
   FN --> LOG[CloudWatch Logs]
   FN -. planned .-> BR[Bedrock]
-  FN -. planned .-> S3P[(S3 · seats.json)]
-  FIND[Seat finder] -. planned .-> CF[CloudFront] -.-> S3P
+  FN -- publish --> S3P[(S3<br/>pages + seats.json)]
+  WEB -. loaded from .-> CF
+  FIND[Seat finder] --> CF[CloudFront] --> S3P
 ```
 
 | Piece | What it does | Settings that matter |
@@ -20,7 +21,8 @@ flowchart LR
 | **DynamoDB** | Stores weddings and plans | Pay per request. Deleted with the stack |
 | **CloudWatch Logs** | Keeps what the code prints | Kept for one week. We log routes, never names or tokens |
 | **Bedrock** *(planned)* | Turns rule text into structured rules | Called by one endpoint only |
-| **S3 + CloudFront** *(planned)* | Serves the two pages and the published `seats.json` | Short cache time, so a re-published plan shows up quickly |
+| **S3** | One private bucket: the planner at `index.html`, the finder at `find.html`, published plans under `w/<publicId>/seats.json` | Nobody can read it directly. The Lambda may write only under `w/`. Deleted with the stack |
+| **CloudFront** | Serves the bucket over HTTPS from locations near the guests, so a hall full of phones never reaches our Lambda | Reads the bucket through Origin Access Control. Every file is cached for 60 s, so a re-publish shows up within a minute |
 
 ## Why one Lambda?
 
@@ -43,6 +45,6 @@ Gateway.
 - **Editing a wedding** needs its secret token, sent as `Authorization: Bearer <editToken>`. We store
   only a hash, so reading the database does not reveal the token. A lost token cannot be recovered.
 - **Permissions**: the Lambda can read and write our one table, plus its own logs.
-- **The published file** will contain only names and table numbers, and its address uses a separate
-  random `publicId`.
+- **The published file** contains only names and table numbers, and its address uses a separate
+  random `publicId`, so knowing the link does not let anyone edit the wedding.
 - **Known gap**: anyone can create a wedding. The request limit keeps the possible cost small.

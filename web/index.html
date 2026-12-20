@@ -190,15 +190,18 @@
   </main>
 </div>
 
+<!-- Written by `cdk deploy` with the real API address. Missing when opened from disk, which is fine. -->
+<script src="config.js"></script>
 <script>
 "use strict";
 
 /* ------------------------------------------------------------------
    One constant to change. Leave it empty to run on the sample data below
    (nothing is saved). Otherwise use the ApiUrl that `cdk deploy` prints,
-   or http://127.0.0.1:8080 for the laptop server.
+   or http://127.0.0.1:8080 for the laptop server. When the page is hosted
+   on CloudFront, config.js fills it in for you.
 ------------------------------------------------------------------- */
-const API_URL = "";
+const API_URL = (window.SHAADI_CONFIG && window.SHAADI_CONFIG.apiUrl) || "";
 
 const SAMPLE = !API_URL;
 const STORE_KEY = "shaadi-seating.event";
