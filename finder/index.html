@@ -3,58 +3,116 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#241a2e">
+<meta name="theme-color" content="#6f1029">
 <title>Find your table</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600&family=Cormorant+Garamond:ital,wght@0,600;0,700;1,500&display=swap" rel="stylesheet">
 <style>
   :root {
-    --paper: #f3f1f6;
-    --card: #ffffff;
-    --ink: #241a2e;
-    --muted: #675d74;
-    --line: #d8d1e0;
-    --rani: #a81f5c;
-    --turmeric: #f2b01e;
-    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
-    --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --sindoor: #6f1029; --sindoor-deep: #4a0a1c; --sindoor-bright: #9a1638;
+    --gold: #c9a14a; --gold-light: #f3d98f; --gold-ink: #7d5a12;
+    --ivory: #fbf6ec; --cream: #f5ead3; --card: #fffdf8; --ink: #2b1518; --muted: #6d5850; --line: #e3cfa6;
+    --foil: linear-gradient(115deg, #8a6414 0%, #e8c46f 22%, #b8892c 38%, #fbe7a6 52%, #a97c22 68%, #e9c877 84%, #8a6414 100%);
+    --display: "Cormorant Garamond", "Cormorant", Garamond, Georgia, serif;
+    --caps: "Cinzel", "Cormorant Garamond", Georgia, serif;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
   }
   * { box-sizing: border-box; }
+  /* Cormorant draws old-style numbers (a 1 looks like a small capital I); table numbers need plain ones. */
+  html body { font-variant-numeric: lining-nums; }  /* after body's font shorthand, which resets it */
   html { -webkit-text-size-adjust: 100%; }
-  body { margin: 0; min-height: 100vh; background: var(--paper); color: var(--ink); font: 18px/1.45 var(--sans);
-         padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
-  main { max-width: 560px; margin: 0 auto; padding: 24px 16px 48px; }
-  h1 { font-family: var(--serif); font-weight: 600; font-size: clamp(1.7rem, 7vw, 2.4rem); line-height: 1.15; margin: 8px 0 4px; }
-  .event { color: var(--muted); margin: 0 0 20px; }
-  label { display: block; font-weight: 600; margin-bottom: 6px; }
+  body { margin: 0; min-height: 100vh; color: var(--ink); font: 18px/1.45 var(--sans); background-color: var(--ivory);
+         background-image: radial-gradient(rgba(201,161,74,.16) 1px, transparent 1.2px); background-size: 22px 22px;
+         padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+
+  /* the top of the page is the invitation card */
+  .hero { position: relative; overflow: hidden; text-align: center; color: var(--ivory);
+          background: radial-gradient(130% 120% at 50% 0%, var(--sindoor-bright), var(--sindoor) 50%, var(--sindoor-deep));
+          padding: calc(14px + env(safe-area-inset-top)) 14px 0; }
+  /* a mehrab: the frame's top is a tall arch */
+  .arch { position: relative; max-width: 560px; margin: 0 auto; padding: 46px 20px 40px; border: 1.5px solid var(--gold); border-bottom: 0;
+          border-radius: 50% 50% 0 0 / 120px 120px 0 0; }
+  .arch::before { content: ""; position: absolute; inset: 7px 7px 0; border: 1px solid rgba(201,161,74,.55); border-bottom: 0;
+                  border-radius: 50% 50% 0 0 / 112px 112px 0 0; pointer-events: none; }
+  .mandala { position: absolute; left: 50%; top: -150px; width: 240px; height: 240px; margin-left: -120px; color: var(--gold); opacity: .3;
+             animation: spin 120s linear infinite; pointer-events: none; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .eyebrow { position: relative; font-family: var(--caps); font-weight: 600; font-size: .7rem; letter-spacing: .24em; text-transform: uppercase; color: var(--gold-light); margin: 52px 0 6px; }
+  h1 { position: relative; font-family: var(--display); font-weight: 700; font-size: clamp(2.4rem, 11vw, 3.4rem); line-height: 1.05; margin: 0;
+       background: var(--foil); background-size: 250% 100%; -webkit-background-clip: text; background-clip: text; color: transparent;
+       animation: foil 7s ease-in-out infinite alternate; }
+  @keyframes foil { from { background-position: 0% 50%; } to { background-position: 100% 50%; } }
+  .divider { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 12px auto 10px; max-width: 240px; }
+  .divider::before, .divider::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, transparent, var(--gold)); }
+  .divider::after { transform: scaleX(-1); }
+  .divider span { width: 9px; height: 9px; background: var(--gold); transform: rotate(45deg); }
+  .event { position: relative; font-family: var(--display); font-style: italic; font-weight: 500; font-size: 1.35rem; color: var(--gold-light); margin: 0; min-height: 1.4em; }
+
+  main { max-width: 560px; margin: -18px auto 0; padding: 0 14px 40px; position: relative; }
+  .card { background: var(--card); border: 1px solid var(--line); outline: 1px solid rgba(201,161,74,.35); outline-offset: -6px;
+          border-radius: 4px; padding: 22px 18px 20px; box-shadow: 0 16px 34px -22px rgba(74,10,28,.55); }
+  label { display: block; font-family: var(--caps); font-weight: 600; font-size: .78rem; letter-spacing: .16em; text-transform: uppercase; color: var(--gold-ink); margin-bottom: 8px; }
   /* 16px or larger keeps iPhones from zooming the page when the field is tapped. */
-  input[type="search"] { width: 100%; min-height: 56px; padding: 10px 14px; font: inherit; font-size: 1.25rem; color: var(--ink);
-         background: #fff; border: 2px solid var(--ink); border-radius: 8px; -webkit-appearance: none; appearance: none; }
-  input[type="search"]:focus-visible { outline: 3px solid var(--rani); outline-offset: 2px; }
-  .hint { color: var(--muted); margin: 12px 0 0; }
+  input[type="search"] { width: 100%; min-height: 58px; padding: 10px 16px; font-family: var(--display); font-size: 1.5rem; font-weight: 600; color: var(--ink);
+         background: #fffefb; border: 1.5px solid var(--gold); border-radius: 3px; -webkit-appearance: none; appearance: none;
+         transition: box-shadow .2s; }
+  input[type="search"]::placeholder { color: #b9a58a; font-style: italic; font-weight: 500; }
+  input[type="search"]:focus { outline: none; box-shadow: 0 0 0 4px rgba(201,161,74,.3); }
+  input[type="search"]:disabled { opacity: .6; }
+  /* the browser's blue clear button, redrawn in crimson */
+  input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; width: 22px; height: 22px; cursor: pointer;
+         background: no-repeat center / 14px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M1 1l8 8M9 1L1 9' stroke='%236f1029' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E"); }
+  .hint { color: var(--muted); margin: 12px 0 0; font-size: 1rem; }
   ul { list-style: none; margin: 16px 0 0; padding: 0; display: grid; gap: 10px; }
-  li { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: var(--card);
-       border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
-  .name { font-size: 1.2rem; font-weight: 600; overflow-wrap: anywhere; }
-  .table { flex: none; text-align: center; background: var(--turmeric); color: #2b1d00; border-radius: 8px; padding: 6px 14px; min-width: 84px; }
-  .table small { display: block; font-size: .8rem; line-height: 1.1; }
-  .table strong { display: block; font-family: var(--serif); font-size: 2rem; line-height: 1.1; }
-  .btn { margin-top: 12px; min-height: 48px; padding: 8px 18px; font: inherit; font-weight: 600; color: #fff; background: var(--rani); border: 0; border-radius: 8px; }
-  .problem { color: #b42318; }
-  .sample { background: #fff0c4; color: #5c3d00; border-left: 4px solid var(--turmeric); padding: 8px 12px; margin: 0 0 16px; border-radius: 0 6px 6px 0; font-size: .9rem; }
+  li { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: #fff; border: 1px solid var(--line);
+       border-left: 3px solid var(--sindoor); border-radius: 3px; padding: 10px 12px 10px 14px; animation: rise .4s cubic-bezier(.2,.7,.2,1) both; }
+  li:nth-child(2) { animation-delay: .04s; } li:nth-child(3) { animation-delay: .08s; } li:nth-child(n+4) { animation-delay: .12s; }
+  .name { font-family: var(--display); font-size: 1.4rem; font-weight: 700; color: var(--sindoor-deep); overflow-wrap: anywhere; line-height: 1.15; }
+  /* the table number sits in a gold foil medallion */
+  .table { flex: none; display: grid; place-items: center; align-content: center; width: 78px; height: 78px; border-radius: 50%;
+           background: var(--foil); background-size: 200% 100%; color: var(--sindoor-deep); text-align: center;
+           box-shadow: inset 0 0 0 3px rgba(255,248,220,.55), inset 0 0 0 4px rgba(122,90,18,.5), 0 4px 10px -4px rgba(74,10,28,.5); }
+  .table small { display: block; font-family: var(--caps); font-size: .55rem; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; line-height: 1; }
+  .table strong { display: block; font-family: var(--display); font-size: 1.85rem; font-weight: 700; line-height: 1; margin-top: 2px; }
+  li:only-child { border-left-color: var(--gold); box-shadow: 0 0 0 1px rgba(201,161,74,.45); }
+  li:only-child .table { animation: shine 2.2s ease-in-out .3s both; }
+  @keyframes shine { from { background-position: 100% 50%; transform: scale(.85); } 25% { transform: scale(1.04); } 40% { transform: none; } to { background-position: 0% 50%; } }
+  .btn { margin-top: 14px; min-height: 48px; padding: 8px 20px; font-family: var(--caps); font-weight: 600; font-size: .8rem; letter-spacing: .14em; text-transform: uppercase;
+         color: var(--gold-light); background: linear-gradient(180deg, var(--sindoor-bright), var(--sindoor)); border: 1px solid var(--gold); border-radius: 3px; }
+  .problem { color: #a3122f; }
+  .sample { background: var(--cream); color: var(--sindoor-deep); border-left: 4px solid var(--gold); padding: 8px 12px; margin: 0 0 16px; border-radius: 0 4px 4px 0; font-size: .85rem; }
+  .sample code { font-size: .85em; }
+  .foot { text-align: center; margin-top: 26px; font-family: var(--display); font-style: italic; font-size: 1.1rem; color: var(--sindoor); }
+  .foot::before { content: ""; display: block; height: 6px; margin-bottom: 12px; background: radial-gradient(circle, var(--gold) 1.6px, transparent 2px) 0 50% / 14px 6px repeat-x; opacity: .8; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .reveal { animation: rise .7s cubic-bezier(.2,.7,.2,1) both; animation-delay: calc(var(--d, 0) * 90ms); }
+  @keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><symbol id="mandala" viewBox="-50 -50 100 100"><g fill="none" stroke="currentColor" stroke-width=".7"><circle r="49"/><circle r="46.5" stroke-dasharray="1 2.2"/><circle r="24"/><circle r="17.5"/><circle r="4"/><path d="M0,-48 C7,-40 7,-31 0,-25 C-7,-31 -7,-40 0,-48Z" transform="rotate(0.00)"/><path d="M0,-48 C7,-40 7,-31 0,-25 C-7,-31 -7,-40 0,-48Z" transform="rotate(22.50)"/><path d="M0,-48 C7,-40 7,-31 0,-25 C-7,-31 -7,-40 0,-48Z" transform="rotate(45.00)"/><path d="M0,-48 C7,-40 7,-31 0,-25 C-7,-31 -7,-40 0,-48Z" transform="rotate(67.50)"/><path d="M0,-48 C7,-40 7,-31 0,-25 C-7,-31 -7,-40 0,-48Z" transform="rotate(90.00)"/><path d="M0,-48 C7,-40 7,-31 0,-25 C-7,-31 -7,-40 0,-48Z" transform="rotate(112.50)"/><path d="M0,-48 C7,-40 7,-31 0,-25 C-7,-31 -7,-40 0,-48Z" transform="rotate(135.00)"/><path d="M0,-48 C7,-40 7,-31 0,-25 C-7,-31 -7,-40 0,-48Z" transform="rotate(157.50)"/><path d="M0,-48 C7,-40 7,-31 0,-25 C-7,-31 -7,-40 0,-48Z" transform="rotate(180.00)"/><path d="M0,-48 C7,-40 7,-31 0,-25 C-7,-31 -7,-40 0,-48Z" transform="rotate(202.50)"/><path d="M0,-48 C7,-40 7,-31 0,-25 C-7,-31 -7,-40 0,-48Z" transform="rotate(225.00)"/><path d="M0,-48 C7,-40 7,-31 0,-25 C-7,-31 -7,-40 0,-48Z" transform="rotate(247.50)"/><path d="M0,-48 C7,-40 7,-31 0,-25 C-7,-31 -7,-40 0,-48Z" transform="rotate(270.00)"/><path d="M0,-48 C7,-40 7,-31 0,-25 C-7,-31 -7,-40 0,-48Z" transform="rotate(292.50)"/><path d="M0,-48 C7,-40 7,-31 0,-25 C-7,-31 -7,-40 0,-48Z" transform="rotate(315.00)"/><path d="M0,-48 C7,-40 7,-31 0,-25 C-7,-31 -7,-40 0,-48Z" transform="rotate(337.50)"/><path d="M0,-33 C5,-28 5,-21 0,-17 C-5,-21 -5,-28 0,-33Z" transform="rotate(0.00)"/><path d="M0,-33 C5,-28 5,-21 0,-17 C-5,-21 -5,-28 0,-33Z" transform="rotate(30.00)"/><path d="M0,-33 C5,-28 5,-21 0,-17 C-5,-21 -5,-28 0,-33Z" transform="rotate(60.00)"/><path d="M0,-33 C5,-28 5,-21 0,-17 C-5,-21 -5,-28 0,-33Z" transform="rotate(90.00)"/><path d="M0,-33 C5,-28 5,-21 0,-17 C-5,-21 -5,-28 0,-33Z" transform="rotate(120.00)"/><path d="M0,-33 C5,-28 5,-21 0,-17 C-5,-21 -5,-28 0,-33Z" transform="rotate(150.00)"/><path d="M0,-33 C5,-28 5,-21 0,-17 C-5,-21 -5,-28 0,-33Z" transform="rotate(180.00)"/><path d="M0,-33 C5,-28 5,-21 0,-17 C-5,-21 -5,-28 0,-33Z" transform="rotate(210.00)"/><path d="M0,-33 C5,-28 5,-21 0,-17 C-5,-21 -5,-28 0,-33Z" transform="rotate(240.00)"/><path d="M0,-33 C5,-28 5,-21 0,-17 C-5,-21 -5,-28 0,-33Z" transform="rotate(270.00)"/><path d="M0,-33 C5,-28 5,-21 0,-17 C-5,-21 -5,-28 0,-33Z" transform="rotate(300.00)"/><path d="M0,-33 C5,-28 5,-21 0,-17 C-5,-21 -5,-28 0,-33Z" transform="rotate(330.00)"/><path d="M0,-16 C3,-13 3,-9 0,-6 C-3,-9 -3,-13 0,-16Z" transform="rotate(0.00)"/><path d="M0,-16 C3,-13 3,-9 0,-6 C-3,-9 -3,-13 0,-16Z" transform="rotate(45.00)"/><path d="M0,-16 C3,-13 3,-9 0,-6 C-3,-9 -3,-13 0,-16Z" transform="rotate(90.00)"/><path d="M0,-16 C3,-13 3,-9 0,-6 C-3,-9 -3,-13 0,-16Z" transform="rotate(135.00)"/><path d="M0,-16 C3,-13 3,-9 0,-6 C-3,-9 -3,-13 0,-16Z" transform="rotate(180.00)"/><path d="M0,-16 C3,-13 3,-9 0,-6 C-3,-9 -3,-13 0,-16Z" transform="rotate(225.00)"/><path d="M0,-16 C3,-13 3,-9 0,-6 C-3,-9 -3,-13 0,-16Z" transform="rotate(270.00)"/><path d="M0,-16 C3,-13 3,-9 0,-6 C-3,-9 -3,-13 0,-16Z" transform="rotate(315.00)"/></g><circle cx="7.80" cy="-39.23" r="1.3" fill="currentColor"/><circle cx="22.22" cy="-33.26" r="1.3" fill="currentColor"/><circle cx="33.26" cy="-22.22" r="1.3" fill="currentColor"/><circle cx="39.23" cy="-7.80" r="1.3" fill="currentColor"/><circle cx="39.23" cy="7.80" r="1.3" fill="currentColor"/><circle cx="33.26" cy="22.22" r="1.3" fill="currentColor"/><circle cx="22.22" cy="33.26" r="1.3" fill="currentColor"/><circle cx="7.80" cy="39.23" r="1.3" fill="currentColor"/><circle cx="-7.80" cy="39.23" r="1.3" fill="currentColor"/><circle cx="-22.22" cy="33.26" r="1.3" fill="currentColor"/><circle cx="-33.26" cy="22.22" r="1.3" fill="currentColor"/><circle cx="-39.23" cy="7.80" r="1.3" fill="currentColor"/><circle cx="-39.23" cy="-7.80" r="1.3" fill="currentColor"/><circle cx="-33.26" cy="-22.22" r="1.3" fill="currentColor"/><circle cx="-22.22" cy="-33.26" r="1.3" fill="currentColor"/><circle cx="-7.80" cy="-39.23" r="1.3" fill="currentColor"/></symbol></svg>
+<header class="hero">
+  <div class="arch">
+    <svg class="mandala" aria-hidden="true"><use href="#mandala"/></svg>
+    <p class="eyebrow reveal">You are warmly welcomed</p>
+    <h1 class="reveal" style="--d:1">Find your table</h1>
+    <div class="divider reveal" style="--d:2" aria-hidden="true"><span></span></div>
+    <p class="event reveal" style="--d:3" id="event"></p>
+  </div>
+</header>
 <main>
-  <div id="sample" class="sample" hidden>Sample names. Set <code>SEATS_URL</code> at the top of this page's script to use the real seating plan.</div>
-  <h1>Find your table</h1>
-  <p class="event" id="event"></p>
-
-  <label for="q">Your name</label>
-  <input id="q" type="search" inputmode="search" enterkeyhint="search" autocomplete="off" autocapitalize="words"
-         autocorrect="off" spellcheck="false" disabled>
-  <p class="hint" id="hint">Loading the seating plan…</p>
-  <ul id="results" aria-live="polite"></ul>
-  <button type="button" class="btn" id="retry" hidden>Try again</button>
+  <div class="card reveal" style="--d:4">
+    <div id="sample" class="sample" hidden>Sample names. Set <code>SEATS_URL</code> at the top of this page's script to use the real seating plan.</div>
+    <label for="q">Your name</label>
+    <input id="q" type="search" inputmode="search" enterkeyhint="search" autocomplete="off" autocapitalize="words"
+           autocorrect="off" spellcheck="false" placeholder="e.g. Kamla" disabled>
+    <p class="hint" id="hint">Loading the seating plan…</p>
+    <ul id="results" aria-live="polite"></ul>
+    <button type="button" class="btn" id="retry" hidden>Try again</button>
+  </div>
+  <p class="foot reveal" style="--d:5">Seat everyone warm, and keep the peace.</p>
 </main>
 
 <script>
