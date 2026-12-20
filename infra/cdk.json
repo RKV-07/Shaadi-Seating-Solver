@@ -1,4 +1,4 @@
 {
-  "build": "./build.sh",
+  "build": "bash ./build.sh",
   "app": "uv run --no-project --python 3.12 --with-requirements requirements.txt python app.py"
 }
