@@ -1,0 +1,800 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shaadi Seating: planner</title>
+<style>
+  :root {
+    --paper: #f3f1f6;
+    --card: #ffffff;
+    --ink: #241a2e;
+    --muted: #675d74;
+    --line: #d8d1e0;
+    --rani: #a81f5c;
+    --rani-dark: #861849;
+    --turmeric: #f2b01e;
+    --turmeric-soft: #fff0c4;
+    --turmeric-ink: #5c3d00;
+    --ok: #1f6f50;
+    --bad: #b42318;
+    --bad-soft: #fdecea;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.5 var(--sans); }
+  h1, h2, h3 { font-family: var(--serif); font-weight: 600; line-height: 1.2; margin: 0; }
+  h1 { font-size: 1.5rem; }
+  h2 { font-size: 1.2rem; margin-bottom: 8px; }
+  h3 { font-size: 1rem; }
+  p { margin: 0 0 8px; }
+  button, input, textarea, select { font: inherit; color: inherit; }
+  :focus-visible { outline: 3px solid var(--rani); outline-offset: 2px; }
+
+  .top { max-width: 1280px; margin: 0 auto; padding: 20px 24px 0; }
+  .top p { color: var(--muted); margin-top: 4px; }
+  .sample { background: var(--turmeric-soft); color: var(--turmeric-ink); border-left: 4px solid var(--turmeric);
+            padding: 8px 12px; margin-top: 12px; border-radius: 0 6px 6px 0; font-size: .9rem; }
+
+  .app { display: grid; grid-template-columns: minmax(300px, 380px) 1fr; gap: 28px;
+         max-width: 1280px; margin: 0 auto; padding: 20px 24px 48px; align-items: start; }
+  @media (max-width: 860px) { .app { grid-template-columns: 1fr; padding: 16px; } .top { padding: 16px 16px 0; } }
+
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px; margin-bottom: 16px; }
+  .panel > p.hint, .hint { color: var(--muted); font-size: .9rem; }
+  label { display: block; font-weight: 600; margin-bottom: 4px; }
+  textarea { width: 100%; min-height: 150px; padding: 10px; border: 1px solid var(--line); border-radius: 6px;
+             background: #fff; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .875rem; line-height: 1.45; resize: vertical; }
+  textarea.words { font-family: var(--sans); font-size: 1rem; min-height: 96px; }
+  textarea.short { min-height: 96px; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; align-items: center; }
+
+  .btn { min-height: 44px; padding: 8px 16px; border-radius: 6px; border: 1px solid var(--rani); background: #fff; color: var(--rani);
+         font-weight: 600; cursor: pointer; }
+  .btn:hover:not(:disabled) { background: #fbeaf2; }
+  .btn.primary { background: var(--rani); color: #fff; }
+  .btn.primary:hover:not(:disabled) { background: var(--rani-dark); }
+  .btn.quiet { border-color: var(--line); color: var(--ink); }
+  .btn.small { min-height: 36px; padding: 4px 12px; font-size: .9rem; }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+
+  .plan-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  .plan-actions .btn { flex: 1 1 140px; }
+
+  #status { min-height: 1.5em; margin-bottom: 12px; }
+  .msg { padding: 10px 12px; border-radius: 6px; background: var(--bad-soft); color: var(--bad); border: 1px solid #f0b8b2; }
+  .msg ul { margin: 6px 0 0; padding-left: 20px; }
+  .msg.info { background: #eef7f2; color: var(--ok); border-color: #b9dcc9; }
+
+  /* rules */
+  .rule-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
+  .rule { border: 1px solid var(--line); border-left: 4px solid var(--line); border-radius: 6px; padding: 10px 12px; background: #fff; }
+  .rule.pending { border-left-color: var(--turmeric); background: #fffaf0; }
+  .rule .what { font-weight: 600; }
+  .rule .src { color: var(--muted); font-size: .9rem; font-style: italic; }
+  .rule select { min-height: 36px; border: 1px solid var(--line); border-radius: 6px; padding: 2px 8px; background: #fff; }
+  .unread { color: var(--muted); font-size: .9rem; margin-top: 8px; }
+
+  /* results */
+  .summary { background: var(--ink); color: #fff; border-radius: 10px; padding: 22px 24px; margin-bottom: 16px; }
+  .headline { font-family: var(--serif); font-size: clamp(1.6rem, 4vw, 2.4rem); line-height: 1.15; margin: 0 0 8px; }
+  .summary .meta { color: #cfc6da; font-size: .9rem; margin: 0; }
+  .reprint { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .reprint .lead { color: #fff; font-weight: 600; margin-right: 4px; }
+  .tag { display: inline-block; padding: 1px 10px; border-radius: 999px; font-size: .85rem; border: 1px solid var(--line); background: #fff; color: var(--ink); }
+  .reprint .tag { background: var(--turmeric); border-color: var(--turmeric); color: #2b1d00; font-weight: 600; }
+
+  .tables { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; margin-bottom: 20px; }
+  .table { background: var(--card); border: 1px solid var(--line); border-top: 5px solid var(--ink); border-radius: 4px 4px 10px 10px; padding: 12px; }
+  .table.reprint-me { border-top-color: var(--turmeric); }
+  .table header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; margin-bottom: 8px; }
+  .table header h3 { margin-right: auto; }
+  .seats { color: var(--muted); font-size: .9rem; }
+  .seats.full { color: var(--ink); font-weight: 600; }
+  .table .tags { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
+  .badge { font-size: .8rem; font-weight: 600; background: var(--turmeric-soft); color: var(--turmeric-ink); border: 1px solid var(--turmeric); border-radius: 4px; padding: 0 6px; }
+  .family { border-top: 1px dashed var(--line); padding: 8px 0 4px; }
+  .family:first-of-type { border-top: 0; }
+  .family .head { display: flex; align-items: center; gap: 8px; justify-content: space-between; }
+  .family .name { font-weight: 600; }
+  .lock { min-height: 32px; padding: 2px 10px; border-radius: 6px; border: 1px solid var(--line); background: #fff; cursor: pointer; font-size: .85rem; }
+  .lock[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .lock:disabled { opacity: .5; cursor: not-allowed; }
+  .guests { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px; }
+  .guest { padding: 1px 10px; border-radius: 999px; background: #efeaf4; font-size: .9rem; }
+  .guest.moved { background: var(--turmeric-soft); border: 1px solid var(--turmeric); color: var(--turmeric-ink); font-weight: 600; }
+  .guest .m { font-size: .75rem; font-weight: 400; margin-left: 4px; }
+  .empty { color: var(--muted); font-size: .9rem; }
+
+  .unseated { margin-bottom: 20px; }
+  .unseated .family { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; margin-bottom: 8px; }
+
+  .report { list-style: none; margin: 8px 0 12px; padding: 0; display: grid; gap: 8px; }
+  .report li { background: var(--card); border: 1px solid var(--line); border-left: 5px solid var(--bad); border-radius: 6px; padding: 10px 12px; }
+  .report li.soft { border-left-color: var(--turmeric); }
+  .report .why { color: var(--ink); margin: 4px 0 0; }
+  details.kept summary { cursor: pointer; font-weight: 600; min-height: 32px; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  details.kept ul { margin: 8px 0 0; padding-left: 20px; color: var(--muted); }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <h1>Shaadi Seating</h1>
+  <p>Seat everyone warm, and keep the peace.</p>
+  <div id="sample-banner" class="sample" hidden>
+    Sample data. Nothing is saved or sent anywhere. To use the real API, set <code>API_URL</code> at the top of this page's script.
+  </div>
+</header>
+
+<div class="app">
+  <div id="inputs">
+    <section class="panel" aria-labelledby="guests-h">
+      <h2 id="guests-h">Guests</h2>
+      <p class="hint">Paste a CSV with a header row. Only <code>name</code> is required; <code>family</code>, <code>side</code> and <code>accessible</code> are optional.</p>
+      <label for="csv" class="sr">Guest list as CSV</label>
+      <textarea id="csv" spellcheck="false" placeholder="name,family,side,accessible&#10;Rohit,Sharma,groom,&#10;Dadaji,Sharma,groom,yes&#10;Nani,,bride,"></textarea>
+      <div class="row"><button type="button" class="btn" id="load-guests">Load guests</button></div>
+    </section>
+
+    <section class="panel" aria-labelledby="tables-h">
+      <h2 id="tables-h">Tables</h2>
+      <p class="hint">One table per line: name, number of seats, then any tags such as <code>heater</code> or <code>accessible</code>.</p>
+      <label for="tables-text" class="sr">Tables</label>
+      <textarea id="tables-text" class="short" spellcheck="false" placeholder="T1 8 heater&#10;T2 8 accessible&#10;T3 6"></textarea>
+      <div class="row"><button type="button" class="btn" id="load-tables">Load tables</button></div>
+    </section>
+
+    <section class="panel" aria-labelledby="rules-h">
+      <h2 id="rules-h">Family rules</h2>
+      <p class="hint">Write them the way you would say them. Nothing counts until you confirm it.</p>
+      <label for="rules-text" class="sr">Rules in plain words</label>
+      <textarea id="rules-text" class="words" placeholder="Mamaji and Chachaji haven't spoken since 2019. Nani must sit near a heater."></textarea>
+      <div class="row"><button type="button" class="btn" id="read-rules">Read my rules</button></div>
+      <div id="pending"></div>
+      <h3 style="margin-top:16px">Confirmed rules</h3>
+      <div id="confirmed"></div>
+    </section>
+
+    <section class="panel" aria-labelledby="plan-h">
+      <h2 id="plan-h">Plan</h2>
+      <div class="plan-actions">
+        <button type="button" class="btn primary" id="make-plan">Make the plan</button>
+        <button type="button" class="btn" id="replan" disabled>Re-plan</button>
+      </div>
+      <p class="hint" style="margin-top:8px">Make the plan starts from scratch. Re-plan keeps the current plan as the starting point and moves as few guests as possible.</p>
+    </section>
+  </div>
+
+  <main id="results" aria-live="polite">
+    <div id="status" role="status"></div>
+    <section class="summary" aria-labelledby="headline">
+      <p class="headline" id="headline">No plan yet</p>
+      <p class="meta" id="meta">Load your guests and tables, then press Make the plan.</p>
+      <div class="reprint" id="reprint" hidden></div>
+    </section>
+
+    <h2>Tables</h2>
+    <div class="tables" id="tables"></div>
+
+    <div class="unseated" id="unseated" hidden>
+      <h2>Not seated yet</h2>
+      <div id="unseated-list"></div>
+    </div>
+
+    <h2>Rules</h2>
+    <div id="report"><p class="empty">Rules are checked each time you make a plan.</p></div>
+  </main>
+</div>
+
+<script>
+"use strict";
+
+/* ------------------------------------------------------------------
+   One constant to change. Leave it empty to run on the sample data below
+   (nothing is saved). Otherwise use the ApiUrl that `cdk deploy` prints,
+   or http://127.0.0.1:8080 for the laptop server.
+------------------------------------------------------------------- */
+const API_URL = "";
+
+const SAMPLE = !API_URL;
+const STORE_KEY = "shaadi-seating.event";
+
+const SAMPLE_CSV = [
+  "name,family,side,accessible",
+  "Mamaji,Mama,bride,", "Mamiji,Mama,bride,",
+  "Chachaji,Chacha,bride,", "Chachiji,Chacha,bride,",
+  "Nani,,bride,",
+  "Dadaji,Sharma,groom,yes", "Rohit,Sharma,groom,", "Neha,Sharma,groom,",
+  "Anil,Rao,groom,", "Sunita,Rao,groom,", "Karthik,Rao,groom,", "Meera,Rao,groom,",
+  "Priya,Iyer,bride,", "Lakshmi,Iyer,bride,", "Venkat,Iyer,bride,",
+  "Kamla Devi,,bride,",
+].join("\n");
+const SAMPLE_TABLES = "T1 8 heater\nT2 8 accessible\nT3 6\nT4 6 near_gate";
+const SAMPLE_RULES = "Mamaji and Chachaji haven't spoken since 2019. Nani must sit near a heater.";
+
+/* ------------------------------ helpers ------------------------------ */
+const $ = (id) => document.getElementById(id);
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const plural = (n, one, many) => `${n} ${n === 1 ? one : (many || one + "s")}`;
+const say = (s) => String(s).replace(/_/g, " ");
+
+// Builds DOM with textContent only, so guest names can never inject markup.
+function h(tag, attrs, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v == null || v === false) continue;
+    if (k === "class") el.className = v;
+    else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+    else el.setAttribute(k, v === true ? "" : v);
+  }
+  for (const kid of kids.flat()) {
+    if (kid == null || kid === false) continue;
+    el.append(kid.nodeType ? kid : document.createTextNode(String(kid)));
+  }
+  return el;
+}
+
+const state = {
+  event: null,          // { eventId, editToken, publicId }
+  groups: [], tables: [], rules: [],
+  suggestions: [], unread: [],
+  plan: null,
+  guestsDirty: false, tablesDirty: false,
+  busy: false,
+};
+
+/* ------------------------ parsing what Priya types ------------------------ */
+function parseTablesText(text) {
+  const tables = [];
+  text.split(/\r?\n/).forEach((line, i) => {
+    if (!line.trim()) return;
+    const [tableId, cap, ...tags] = line.trim().split(/[\s,]+/);
+    const capacity = Number(cap);
+    if (!/^\d+$/.test(cap || "") || capacity < 1) {
+      throw new Error(`Line ${i + 1}: write the table name, then its number of seats, like "T1 8 heater".`);
+    }
+    if (tables.some((t) => t.tableId === tableId)) throw new Error(`Line ${i + 1}: there are two tables called ${tableId}.`);
+    tables.push({ tableId, capacity, tags });
+  });
+  if (!tables.length) throw new Error("Add at least one table.");
+  return tables;
+}
+
+function tablesToText(tables) {
+  return tables.map((t) => [t.tableId, t.capacity, ...(t.tags || [])].join(" ")).join("\n");
+}
+
+function groupsToCsv(groups) {
+  const cell = (s) => (/[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
+  const rows = ["name,family,side,accessible"];
+  for (const g of groups) {
+    for (const p of g.guests) {
+      rows.push([p.name, g.groupId.startsWith("solo_") ? "" : g.label, p.side || "", p.needsAccessible ? "yes" : ""].map(cell).join(","));
+    }
+  }
+  return rows.join("\n");
+}
+
+/* ------------------------------- API layer -------------------------------
+   Every method below matches docs/architecture/05-api.md. Real mode calls
+   the API; sample mode answers from memory in the same shapes.
+--------------------------------------------------------------------------- */
+async function call(method, path, body) {
+  const headers = { "Content-Type": "application/json" };
+  if (state.event && path.startsWith("/events/")) headers.Authorization = "Bearer " + state.event.editToken;
+  let res;
+  try {
+    res = await fetch(API_URL + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+  } catch (e) {
+    throw new Error("Could not reach the server. Check your connection and try again.");
+  }
+  let data = null;
+  try { data = await res.json(); } catch (e) { /* no body */ }
+  if (!res.ok) {
+    const err = new Error((data && data.error) || `Something went wrong (${res.status}).`);
+    err.status = res.status;
+    err.blockers = data && data.blockers;
+    throw err;
+  }
+  return data;
+}
+
+const realApi = {
+  createEvent: (name) => call("POST", "/events", { name }),
+  getEvent: () => call("GET", `/events/${state.event.eventId}`),
+  putGuests: (csv) => call("PUT", `/events/${state.event.eventId}/guests`, { csv }),
+  putTables: (tables) => call("PUT", `/events/${state.event.eventId}/tables`, { tables }),
+  putRules: (rules) => call("PUT", `/events/${state.event.eventId}/rules`, { rules }),
+  patchGroup: (gid, changes) => call("PATCH", `/events/${state.event.eventId}/groups/${encodeURIComponent(gid)}`, changes),
+  makePlan: (mode) => call("POST", `/events/${state.event.eventId}/plans`, { mode }),
+  parseRules: (text) => call("POST", `/events/${state.event.eventId}/rules/parse`, { text }),
+};
+
+/* ----------------------- sample mode: a tiny pretend server ----------------------- */
+const mock = { groups: [], tables: [], rules: [], plans: [], ruleSeq: 0 };
+
+const slug = (s) => s.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "") || "guest";
+
+function csvRows(raw, delimiter) {
+  const rows = []; let row = [], cell = "", quoted = false;
+  for (let i = 0; i < raw.length; i++) {
+    const c = raw[i];
+    if (quoted) {
+      if (c === '"' && raw[i + 1] === '"') { cell += '"'; i++; }
+      else if (c === '"') quoted = false;
+      else cell += c;
+    } else if (c === '"') quoted = true;
+    else if (c === delimiter) { row.push(cell.trim()); cell = ""; }
+    else if (c === "\n" || c === "\r") {
+      if (c === "\r" && raw[i + 1] === "\n") i++;
+      row.push(cell.trim()); rows.push(row); row = []; cell = "";
+    } else cell += c;
+  }
+  row.push(cell.trim()); rows.push(row);
+  return rows.filter((r) => r.some(Boolean));
+}
+
+function mockParseGuests(csv) {
+  if (!csv || !csv.trim()) throw new Error("Paste the guest list as CSV");
+  const raw = csv.trim().replace(/^\ufeff/, "");
+  const rows = csvRows(raw, raw.split(/\r?\n/)[0].includes("\t") ? "\t" : ",");
+  const header = rows[0].map((c) => c.toLowerCase());
+  if (!header.includes("name")) throw new Error("The first row must be a header with a 'name' column");
+  const groups = new Map(), singles = {};
+  for (const cells of rows.slice(1)) {
+    const row = Object.fromEntries(header.map((k, i) => [k, cells[i] || ""]));
+    if (!row.name) continue;
+    let gid, label;
+    if (row.family) { label = row.family; gid = "g_" + slug(label); }
+    else {
+      label = row.name; gid = "solo_" + slug(row.name);
+      singles[gid] = (singles[gid] || 0) + 1;
+      if (singles[gid] > 1) gid += "_n" + singles[gid];
+    }
+    if (!groups.has(gid)) groups.set(gid, { groupId: gid, label, guests: [], locked: false, needsAccessible: false });
+    const g = groups.get(gid);
+    g.guests.push({
+      guestId: `${gid}__${slug(row.name)}_${g.guests.length + 1}`,
+      name: row.name, side: row.side.toLowerCase(),
+      needsAccessible: ["yes", "y", "true", "1"].includes(row.accessible.toLowerCase()),
+    });
+  }
+  if (!groups.size) throw new Error("The guest list is empty");
+  return [...groups.values()];
+}
+
+const needsAccess = (g) => g.needsAccessible || g.guests.some((p) => p.needsAccessible);
+
+function mockSolve(mode, anchor) {
+  const { groups, tables, rules } = mock;
+  const size = (g) => g.guests.length;
+  const prev = mode === "replan" && anchor ? anchor.assignments : {};
+  const byId = Object.fromEntries(groups.map((g) => [g.groupId, g]));
+  const tableById = Object.fromEntries(tables.map((t) => [t.tableId, t]));
+  const at = {}, used = Object.fromEntries(tables.map((t) => [t.tableId, 0]));
+
+  const blockers = [];
+  const seats = tables.reduce((n, t) => n + t.capacity, 0);
+  const total = groups.reduce((n, g) => n + size(g), 0);
+  if (total > seats) blockers.push(`${plural(total, "guest")} but only ${plural(seats, "seat")}.`);
+  const biggest = Math.max(...tables.map((t) => t.capacity));
+  for (const g of groups) if (size(g) > biggest) blockers.push(`${g.label} has ${plural(size(g), "guest")}, but the biggest table seats ${biggest}. Split the family into two.`);
+  if (blockers.length) return { blockers };
+
+  const rulesFor = (g) => {
+    const rs = rules.filter((r) => r.groupIds.includes(g.groupId));
+    if (needsAccess(g) && !rs.some((r) => r.type === "ACCESSIBLE")) rs.push({ type: "ACCESSIBLE", groupIds: [g.groupId], hard: true });
+    return rs;
+  };
+  const broken = (r, g, t) => {
+    const others = r.groupIds.filter((id) => id !== g.groupId && at[id]);
+    if (r.type === "APART") return others.some((id) => at[id] === t.tableId);
+    if (r.type === "TOGETHER") return others.some((id) => at[id] !== t.tableId);
+    if (r.type === "NEAR") return !t.tags.includes(r.tag);
+    if (r.type === "AWAY") return t.tags.includes(r.tag);
+    return !t.tags.includes("accessible");
+  };
+  const cost = (g, t) => {
+    let c = 0;
+    for (const r of rulesFor(g)) if (broken(r, g, t)) c += r.hard ? 1000 : 10;
+    const was = prev[g.groupId];
+    if (was && tableById[was] && was !== t.tableId) c += g.locked ? 100000 : 3;
+    return c + (t.capacity - used[t.tableId] - size(g)) / 100;
+  };
+  const place = (g, t) => { at[g.groupId] = t.tableId; used[t.tableId] += size(g); };
+
+  const queue = [...groups].sort((a, b) =>
+    ((b.locked && prev[b.groupId]) ? 1 : 0) - ((a.locked && prev[a.groupId]) ? 1 : 0) ||
+    (prev[b.groupId] ? 1 : 0) - (prev[a.groupId] ? 1 : 0) || size(b) - size(a));
+  for (let guard = 0; queue.length; guard++) {
+    if (guard > 2000) return { blockers: ["The families don't fit at these tables without splitting one. Add a table or some seats."] };
+    const g = queue.shift();
+    const fits = tables.filter((t) => used[t.tableId] + size(g) <= t.capacity);
+    if (fits.length) { place(g, fits.map((t) => [cost(g, t), t]).sort((a, b) => a[0] - b[0])[0][1]); continue; }
+    // Nothing has room: ask the smallest unlocked families at one table to move.
+    let best = null;
+    for (const t of tables) {
+      const there = groups.filter((x) => at[x.groupId] === t.tableId && !x.locked).sort((a, b) => size(a) - size(b));
+      let free = t.capacity - used[t.tableId]; const out = [];
+      for (const v of there) { if (free >= size(g)) break; out.push(v); free += size(v); }
+      if (free >= size(g) && (!best || out.length < best.out.length)) best = { t, out };
+    }
+    if (!best) return { blockers: ["The families don't fit at these tables without splitting one. Add a table or some seats."] };
+    for (const v of best.out) { used[best.t.tableId] -= size(v); delete at[v.groupId]; queue.push(v); }
+    place(g, best.t);
+  }
+  return { assignments: at, byId };
+}
+
+function mockReport(assignments) {
+  const { groups, tables, rules } = mock;
+  const label = (id) => (groups.find((g) => g.groupId === id) || { label: id }).label;
+  const list = (ids) => ids.map(label).join(" and ");
+  const tbl = (id) => tables.find((t) => t.tableId === assignments[id]);
+  return rules.map((r) => {
+    let ok = true, reason = "";
+    const ts = r.groupIds.map((id) => assignments[id]);
+    if (r.type === "APART") {
+      ok = new Set(ts).size === ts.length;
+      reason = `${list(r.groupIds)} end up at the same table.`;
+    } else if (r.type === "TOGETHER") {
+      ok = new Set(ts).size === 1;
+      reason = `${list(r.groupIds)} are at different tables.`;
+    } else {
+      const good = (t) => (r.type === "NEAR" ? t.tags.includes(r.tag) : r.type === "AWAY" ? !t.tags.includes(r.tag) : t.tags.includes("accessible"));
+      const wantTag = r.type === "ACCESSIBLE" ? "accessible" : r.tag;
+      ok = r.groupIds.every((id) => good(tbl(id)));
+      if (!ok) {
+        if (r.type !== "AWAY" && !tables.some((t) => t.tags.includes(wantTag))) reason = `No table is tagged ${say(wantTag)}.`;
+        else reason = `${label(r.groupIds.find((id) => !good(tbl(id))))} sits at ${assignments[r.groupIds.find((id) => !good(tbl(id)))]}, and keeping this rule would break other rules or move more guests.`;
+      }
+    }
+    const out = { ruleId: r.ruleId, text: r.sourceText || describeRule(r, groups), hard: r.hard, status: ok ? "kept" : "broken" };
+    if (!ok) out.reason = reason;
+    return out;
+  });
+}
+
+const sampleApi = {
+  async createEvent(name) { await wait(120); return { eventId: "sample", editToken: "sample", publicId: "sample" }; },
+  async getEvent() { return null; },
+  async putGuests(csv) {
+    await wait(120);
+    const groups = mockParseGuests(csv);
+    const old = Object.fromEntries(mock.groups.map((g) => [g.groupId, g]));
+    for (const g of groups) if (old[g.groupId]) { g.locked = old[g.groupId].locked; g.needsAccessible = old[g.groupId].needsAccessible; }
+    mock.groups = groups;
+    return { groups };
+  },
+  async putTables(tables) {
+    await wait(120);
+    mock.tables = tables.map((t) => ({ ...t, tags: (t.tags || []).map((x) => x.toLowerCase().trim().replace(/\s+/g, "_")) }));
+    return { tables: mock.tables };
+  },
+  async putRules(rules) {
+    await wait(120);
+    const ids = new Set(mock.groups.map((g) => g.groupId));
+    for (const r of rules) if (!r.groupIds.every((id) => ids.has(id))) throw new Error("A rule mentions a family that is not in the guest list.");
+    mock.rules = rules.map((r) => ({ tag: null, ...r, ruleId: r.ruleId || `r_${++mock.ruleSeq}`, confirmed: true }));
+    return { rules: mock.rules };
+  },
+  async patchGroup(gid, changes) {
+    await wait(80);
+    const g = mock.groups.find((x) => x.groupId === gid);
+    if (!g) { const e = new Error("No such family"); e.status = 404; throw e; }
+    Object.assign(g, changes);
+    return g;
+  },
+  async makePlan(mode) {
+    await wait(300);
+    if (!mock.groups.length) throw new Error("Add guests first");
+    if (!mock.tables.length) throw new Error("Add tables first");
+    const anchor = mock.plans[mock.plans.length - 1] || null;
+    if (mode === "replan" && !anchor) throw new Error("Make a first plan before re-planning");
+    const t0 = performance.now();
+    const solved = mockSolve(mode, anchor);
+    if (solved.blockers) { const e = new Error("No plan is possible yet"); e.status = 422; e.blockers = solved.blockers; throw e; }
+    const { assignments } = solved;
+    let diff = null;
+    if (anchor) {
+      const moved = [], reprint = new Set();
+      for (const g of mock.groups) {
+        const was = anchor.assignments[g.groupId], now = assignments[g.groupId];
+        if (!was) reprint.add(now);
+        else if (was !== now) { g.guests.forEach((p) => moved.push(p.name)); reprint.add(was); reprint.add(now); }
+      }
+      const tables = [...reprint].sort();
+      diff = {
+        movedGuests: moved, reprintTables: tables,
+        headline: `${moved.length ? plural(moved.length, "guest") + " moved" : "No guests moved"}, ${plural(tables.length, "place card")} to reprint`,
+      };
+    }
+    const plan = {
+      version: (anchor ? anchor.version : 0) + 1, anchorVersion: anchor ? anchor.version : null, mode,
+      optimal: true, solveMs: Math.round(performance.now() - t0), assignments, diff, ruleReport: mockReport(assignments),
+    };
+    mock.plans.push(plan);
+    return plan;
+  },
+  async parseRules(text) {
+    await wait(200);
+    return parseRulesLocally(text);
+  },
+};
+
+/* A stand-in for the Bedrock parser: spots family names and a few phrases. */
+function parseRulesLocally(text) {
+  const rules = [], unread = [];
+  const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const knownTags = [...new Set(mock.tables.flatMap((t) => t.tags))];
+  for (const sentence of text.split(/[.;\n]+/).map((s) => s.trim()).filter(Boolean)) {
+    const low = sentence.toLowerCase();
+    const found = [];
+    for (const g of mock.groups) {
+      let first = Infinity;
+      for (const word of [g.label, ...g.guests.map((p) => p.name)]) {
+        const m = new RegExp("\\b" + esc(word.toLowerCase())).exec(low);
+        if (m) first = Math.min(first, m.index);
+      }
+      if (first < Infinity) found.push([first, g.groupId]);
+    }
+    const groupIds = found.sort((a, b) => a[0] - b[0]).map((f) => f[1]);
+    const hard = /\b(must|has to|have to|needs?|never|won'?t|haven'?t spoken|can'?t)\b/.test(low);
+    const tagMatch = /(?:away from|far from|avoid|not near|near|close to|by)\s+(?:the\s+|a\s+|an\s+)?([a-z_]+)/.exec(low);
+    const tag = knownTags.find((t) => low.includes(say(t))) || (tagMatch && tagMatch[1].replace(/^(a|an|the)$/, "")) || null;
+    let rule = null;
+    if (/wheelchair|accessible|ramp|step.?free/.test(low) && groupIds.length) rule = { type: "ACCESSIBLE", groupIds: groupIds.slice(0, 1), tag: null, hard: true };
+    else if (/\b(apart|separate|not speak|haven'?t spoken|don'?t speak|not talking|aren'?t talking|feud|fight|not near each other)\b/.test(low) && groupIds.length > 1) rule = { type: "APART", groupIds, tag: null, hard };
+    else if (/\b(together|same table|sit with|next to each other)\b/.test(low) && groupIds.length > 1) rule = { type: "TOGETHER", groupIds, tag: null, hard };
+    else if (/(away from|far from|avoid|not near)\s/.test(low) && groupIds.length && tag) rule = { type: "AWAY", groupIds: groupIds.slice(0, 1), tag, hard };
+    else if (/\b(near|close to|by)\s/.test(low) && groupIds.length && tag) rule = { type: "NEAR", groupIds: groupIds.slice(0, 1), tag, hard };
+    if (rule) rules.push({ ...rule, sourceText: sentence, confirmed: false }); else unread.push(sentence);
+  }
+  return { rules, unread };
+}
+
+const api = SAMPLE ? sampleApi : realApi;
+
+/* ----------------------------- describing things ----------------------------- */
+function describeRule(r, groups) {
+  const label = (id) => (groups.find((g) => g.groupId === id) || { label: id }).label;
+  const who = r.groupIds.map(label).join(" and ");
+  switch (r.type) {
+    case "APART": return `Keep ${who} at different tables`;
+    case "TOGETHER": return `Seat ${who} at the same table`;
+    case "NEAR": return `${who} near a table tagged ${say(r.tag)}`;
+    case "AWAY": return `${who} away from tables tagged ${say(r.tag)}`;
+    case "ACCESSIBLE": return `${who} at an accessible table`;
+    default: return r.type;
+  }
+}
+
+/* ------------------------------- rendering ------------------------------- */
+function showMessage(text, kind, list) {
+  const box = $("status");
+  box.replaceChildren();
+  if (!text) return;
+  box.append(h("div", { class: "msg" + (kind === "info" ? " info" : ""), role: kind === "info" ? null : "alert" },
+    text, list && list.length ? h("ul", {}, list.map((b) => h("li", {}, typeof b === "string" ? b : JSON.stringify(b)))) : null));
+}
+
+function setBusy(on) {
+  state.busy = on;
+  for (const id of ["load-guests", "load-tables", "read-rules", "make-plan"]) $(id).disabled = on;
+  $("replan").disabled = on || !state.plan;
+  document.querySelectorAll(".lock, .rule button, .rule select").forEach((b) => { b.disabled = on; });
+}
+
+function guestChips(group, moved) {
+  return h("ul", { class: "guests" }, group.guests.map((p) => {
+    const isMoved = moved.has(p.name);
+    return h("li", { class: "guest" + (isMoved ? " moved" : "") }, p.name, isMoved ? h("span", { class: "m" }, "moved") : null);
+  }));
+}
+
+function familyBlock(group, moved) {
+  return h("div", { class: "family" },
+    h("div", { class: "head" },
+      h("span", { class: "name" }, group.label, h("span", { class: "seats" }, "  " + plural(group.guests.length, "guest"))),
+      h("button", { type: "button", class: "lock", "aria-pressed": String(!!group.locked), "data-gid": group.groupId,
+        title: "A locked family stays where it is when you re-plan", onclick: () => toggleLock(group.groupId) },
+        group.locked ? "Locked in place" : "Lock in place")),
+    guestChips(group, moved));
+}
+
+function render() {
+  const plan = state.plan;
+  const moved = new Set(plan && plan.diff ? plan.diff.movedGuests : []);
+  const reprint = new Set(plan && plan.diff ? plan.diff.reprintTables : []);
+  const seatedAt = (tid) => state.groups.filter((g) => plan && plan.assignments[g.groupId] === tid);
+
+  // headline
+  if (!plan) {
+    $("headline").textContent = "No plan yet";
+    $("meta").textContent = "Load your guests and tables, then press Make the plan.";
+  } else {
+    const seated = state.groups.filter((g) => plan.assignments[g.groupId]);
+    const guests = seated.reduce((n, g) => n + g.guests.length, 0);
+    $("headline").textContent = plan.diff ? plan.diff.headline : `${plural(guests, "guest")} seated at ${plural(new Set(Object.values(plan.assignments)).size, "table")}`;
+    $("meta").textContent = `Version ${plan.version}` + (plan.anchorVersion ? `, changed from version ${plan.anchorVersion}` : "") +
+      (plan.optimal ? ". Best plan found." : ". Good plan, not proven best.");
+  }
+  const rp = $("reprint");
+  rp.replaceChildren();
+  rp.hidden = !reprint.size;
+  if (reprint.size) rp.append(h("span", { class: "lead" }, "Reprint place cards for:"), ...[...reprint].map((t) => h("span", { class: "tag" }, t)));
+
+  // tables
+  const box = $("tables");
+  box.replaceChildren();
+  if (!state.tables.length) box.append(h("p", { class: "empty" }, "No tables yet. Add them on the left and press Load tables."));
+  for (const t of state.tables) {
+    const here = seatedAt(t.tableId);
+    const used = here.reduce((n, g) => n + g.guests.length, 0);
+    box.append(h("section", { class: "table" + (reprint.has(t.tableId) ? " reprint-me" : ""), "aria-label": `Table ${t.tableId}` },
+      h("header", {}, h("h3", {}, t.tableId),
+        reprint.has(t.tableId) ? h("span", { class: "badge" }, "Reprint cards") : null,
+        h("span", { class: "seats" + (used >= t.capacity ? " full" : "") }, `${used} of ${t.capacity} seats`)),
+      (t.tags || []).length ? h("div", { class: "tags" }, t.tags.map((x) => h("span", { class: "tag" }, say(x)))) : null,
+      here.length ? here.map((g) => familyBlock(g, moved)) : h("p", { class: "empty" }, "Empty")));
+  }
+
+  // families without a seat
+  const loose = state.groups.filter((g) => !plan || !plan.assignments[g.groupId]);
+  $("unseated").hidden = !loose.length;
+  $("unseated-list").replaceChildren(...loose.map((g) => familyBlock(g, moved)));
+
+  // rule report
+  const rep = $("report");
+  rep.replaceChildren();
+  if (!plan) rep.append(h("p", { class: "empty" }, "Rules are checked each time you make a plan."));
+  else if (!plan.ruleReport.length) rep.append(h("p", { class: "empty" }, "No rules to check."));
+  else {
+    const broken = plan.ruleReport.filter((r) => r.status !== "kept").sort((a, b) => Number(b.hard) - Number(a.hard));
+    const kept = plan.ruleReport.filter((r) => r.status === "kept");
+    if (broken.length) rep.append(h("ul", { class: "report" }, broken.map((r) =>
+      h("li", { class: r.hard ? "" : "soft" },
+        h("strong", {}, r.text), " ", h("span", { class: "badge" }, r.hard ? "Must keep, but broken" : "Nice to have, broken"),
+        h("p", { class: "why" }, r.reason || "No reason was given.")))));
+    else rep.append(h("p", {}, "Every rule is kept."));
+    if (kept.length) rep.append(h("details", { class: "kept" }, h("summary", {}, `${plural(kept.length, "rule")} kept`), h("ul", {}, kept.map((r) => h("li", {}, r.text)))));
+  }
+
+  // rules on the left
+  const pend = $("pending");
+  pend.replaceChildren();
+  if (state.suggestions.length) {
+    pend.append(h("p", { class: "hint", style: "margin-top:12px" }, "Check each one, then confirm."),
+      h("ul", { class: "rule-list" }, state.suggestions.map((r, i) =>
+        h("li", { class: "rule pending" },
+          h("div", { class: "what" }, describeRule(r, state.groups)),
+          h("div", { class: "src" }, `"${r.sourceText}"`),
+          h("div", { class: "row" },
+            h("label", { class: "sr", for: "hard-" + i }, "How strict"),
+            h("select", { id: "hard-" + i, onchange: (e) => { r.hard = e.target.value === "hard"; } },
+              h("option", { value: "hard", selected: r.hard }, "Must keep"), h("option", { value: "soft", selected: !r.hard }, "If possible")),
+            h("button", { type: "button", class: "btn small primary", onclick: () => confirmRule(i) }, "Confirm"),
+            h("button", { type: "button", class: "btn small quiet", onclick: () => discardRule(i) }, "Discard"))))));
+  }
+  if (state.unread.length) pend.append(h("p", { class: "unread" }, "Could not read: " + state.unread.map((s) => `"${s}"`).join(", ") +
+    ". Name two families, or one family and a table tag such as heater."));
+
+  const conf = $("confirmed");
+  conf.replaceChildren(state.rules.length
+    ? h("ul", { class: "rule-list" }, state.rules.map((r, i) =>
+      h("li", { class: "rule" },
+        h("div", { class: "what" }, describeRule(r, state.groups)),
+        h("div", { class: "src" }, r.hard ? "Must keep" : "If possible"),
+        h("div", { class: "row" }, h("button", { type: "button", class: "btn small quiet", onclick: () => removeRule(i) }, "Remove")))))
+    : h("p", { class: "empty" }, "None yet."));
+
+  setBusy(state.busy);
+}
+
+/* ------------------------------- actions ------------------------------- */
+async function guarded(fn) {
+  if (state.busy) return;
+  showMessage("");
+  setBusy(true);
+  try { await fn(); }
+  catch (e) { showMessage(e.message, "error", e.blockers); }
+  finally { setBusy(false); render(); }
+}
+
+async function ensureEvent() {
+  if (state.event) return;
+  state.event = await api.createEvent("My wedding");
+  if (!SAMPLE) { try { localStorage.setItem(STORE_KEY, JSON.stringify(state.event)); } catch (e) { /* private mode */ } }
+}
+
+async function syncLists() {
+  await ensureEvent();
+  if (state.guestsDirty) { state.groups = (await api.putGuests($("csv").value)).groups; state.guestsDirty = false; }
+  if (state.tablesDirty) { state.tables = (await api.putTables(parseTablesText($("tables-text").value))).tables; state.tablesDirty = false; }
+}
+
+const loadGuests = () => guarded(async () => { state.guestsDirty = true; await syncLists(); showMessage(`${plural(state.groups.reduce((n, g) => n + g.guests.length, 0), "guest")} in ${plural(state.groups.length, "family", "families")}.`, "info"); });
+const loadTables = () => guarded(async () => { state.tablesDirty = true; await syncLists(); showMessage(`${plural(state.tables.length, "table")} loaded.`, "info"); });
+
+function makePlan(mode) {
+  if (mode === "fresh" && state.plan && !confirm("This starts from scratch and may move many guests. To keep changes small, use Re-plan instead. Make a new plan anyway?")) return;
+  return guarded(async () => {
+    await syncLists();
+    if (!state.groups.length) throw new Error("Add guests first.");
+    if (!state.tables.length) throw new Error("Add tables first.");
+    state.plan = await api.makePlan(mode);
+  });
+}
+
+const readRules = () => guarded(async () => {
+  const text = $("rules-text").value.trim();
+  if (!text) throw new Error("Write at least one rule first.");
+  if (!state.groups.length || !state.tables.length || state.guestsDirty || state.tablesDirty) {
+    state.guestsDirty = state.guestsDirty || !state.groups.length;
+    state.tablesDirty = state.tablesDirty || !state.tables.length;
+    await syncLists();
+  }
+  const res = await api.parseRules(text);
+  state.suggestions = res.rules.map((r) => ({ tag: null, ...r, confirmed: false }));
+  state.unread = res.unread || [];
+  if (!res.rules.length) throw new Error("No rules found in that text. Name two families, or one family and a table tag such as heater.");
+});
+
+async function saveRules(rules) {
+  await ensureEvent();
+  state.rules = (await api.putRules(rules)).rules;
+}
+const confirmRule = (i) => guarded(async () => {
+  const r = { ...state.suggestions[i], confirmed: true };
+  await saveRules([...state.rules, r]);
+  state.suggestions.splice(i, 1);
+});
+const discardRule = (i) => { state.suggestions.splice(i, 1); render(); };
+const removeRule = (i) => guarded(async () => saveRules(state.rules.filter((_, j) => j !== i)));
+
+const toggleLock = (gid) => guarded(async () => {
+  const g = state.groups.find((x) => x.groupId === gid);
+  const updated = await api.patchGroup(gid, { locked: !g.locked });
+  g.locked = updated.locked;
+});
+
+/* -------------------------------- start -------------------------------- */
+$("load-guests").addEventListener("click", loadGuests);
+$("load-tables").addEventListener("click", loadTables);
+$("read-rules").addEventListener("click", readRules);
+$("make-plan").addEventListener("click", () => makePlan("fresh"));
+$("replan").addEventListener("click", () => makePlan("replan"));
+$("csv").addEventListener("input", () => { state.guestsDirty = true; });
+$("tables-text").addEventListener("input", () => { state.tablesDirty = true; });
+
+async function start() {
+  if (SAMPLE) {
+    $("sample-banner").hidden = false;
+    $("csv").value = SAMPLE_CSV; $("tables-text").value = SAMPLE_TABLES; $("rules-text").value = SAMPLE_RULES;
+    state.guestsDirty = state.tablesDirty = true;
+    render();
+    return;
+  }
+  render();
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem(STORE_KEY)); } catch (e) { /* none */ }
+  if (!saved) return;
+  state.event = saved;
+  try {
+    const ev = await api.getEvent();
+    state.groups = ev.groups; state.tables = ev.tables; state.rules = ev.rules; state.plan = ev.plan || null;
+    $("csv").value = groupsToCsv(ev.groups); $("tables-text").value = tablesToText(ev.tables);
+  } catch (e) {
+    state.event = null;
+    showMessage("Could not open your saved wedding: " + e.message);
+  }
+  render();
+}
+start();
+</script>
+</body>
+</html>
